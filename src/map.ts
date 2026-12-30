@@ -62,7 +62,6 @@ export class DotMap {
   private anim: number | null = null
   private frame: number | null = null
   private reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private pulse = 0
   private home = { lat: 41.2, lng: -74.6, zoom: 1 }
 
   constructor(private opts: MapOptions) {
@@ -356,9 +355,8 @@ export class DotMap {
     }
     ctx.globalAlpha = 1
 
-    // Cities: ring sized by value; labels for the biggest, or all once zoomed in.
+    // Cities: no marker of their own (the data dots show where they are); labels for the biggest, or all once zoomed in.
     const ranked = [...this.cities].sort((a, b) => b.value - a.value)
-    const maxCity = Math.max(1, ranked[0]?.value ?? 1)
     const labelled = new Set(ranked.slice(0, this.zoom > this.home.zoom * 2 ? 99 : 5).map((c) => c.id))
     ctx.font = '600 13px "Plus Jakarta Sans", system-ui, sans-serif'
     // Labels never overlap: the selected city claims its spot first, then the biggest.
@@ -368,8 +366,7 @@ export class DotMap {
     for (const c of order) {
       if (c.id !== this.selected && !labelled.has(c.id)) continue
       const p = this.toScreen(c)
-      const r = 6 + 12 * Math.sqrt(c.value / maxCity)
-      const box = { x: p.x + r + 6, y: p.y - 16, w: Math.max(ctx.measureText(c.name).width, c.label.length * 7.5) + 4, h: 34 }
+      const box = { x: p.x + LABEL_GAP - 2, y: p.y - 16, w: Math.max(ctx.measureText(c.name).width, c.label.length * 7.5) + 4, h: 34 }
       if (taken.some((t) => box.x < t.x + t.w && t.x < box.x + box.w && box.y < t.y + t.h && t.y < box.y + box.h)) continue
       taken.push(box)
       showLabel.add(c.id)
@@ -378,34 +375,13 @@ export class DotMap {
       const p = this.toScreen(c)
       if (p.x < -40 || p.y < -40 || p.x > w + 40 || p.y > h + 40) continue
       const on = c.id === this.selected
-      const r = 6 + 12 * Math.sqrt(c.value / maxCity)
-      if (on) {
-        this.pulse = (performance.now() % 1600) / 1600
-        if (!this.reduced.matches) {
-          ctx.strokeStyle = CREAM
-          ctx.globalAlpha = 1 - this.pulse
-          ctx.lineWidth = 2
-          ctx.beginPath()
-          ctx.arc(p.x, p.y, r + 26 * this.pulse, 0, Math.PI * 2)
-          ctx.stroke()
-          ctx.globalAlpha = 1
-          this.draw()
-        }
-      }
-      ctx.lineWidth = on ? 3 : 2
-      ctx.strokeStyle = on ? CREAM : TEXT
-      ctx.fillStyle = 'rgba(7,10,31,0.55)'
-      ctx.beginPath()
-      ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.stroke()
       if (showLabel.has(c.id)) {
-        const lx = p.x + r + 8
+        const lx = p.x + LABEL_GAP
         ctx.lineWidth = 4
         ctx.strokeStyle = INK
         ctx.font = '600 13px "Plus Jakarta Sans", system-ui, sans-serif'
         ctx.strokeText(c.name, lx, p.y - 2)
-        ctx.fillStyle = TEXT
+        ctx.fillStyle = on ? CREAM : TEXT
         ctx.fillText(c.name, lx, p.y - 2)
         ctx.font = '500 12px "JetBrains Mono", ui-monospace, monospace'
         ctx.strokeText(c.label, lx, p.y + 14)
@@ -415,6 +391,9 @@ export class DotMap {
     }
   }
 }
+
+// Labels sit just right of the city's point.
+const LABEL_GAP = 10
 
 function clamp(v: number, lo: number, hi: number) {
   return Math.min(hi, Math.max(lo, v))
