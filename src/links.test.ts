@@ -3,7 +3,9 @@ import { contributeUrl, profileUrl } from './links'
 
 describe('links', () => {
   it('profile links only for valid handles', () => {
-    expect(profileUrl('sam.eats')).toBe('https://weouttie.com/c/sam.eats')
+    expect(profileUrl('sam-eats')).toBe('https://weouttie.com/c/sam-eats')
+    expect(profileUrl('sam.eats')).toBeNull()
+    expect(profileUrl('-sam')).toBeNull()
     expect(profileUrl('Bad Handle')).toBeNull()
     expect(profileUrl('"><script>')).toBeNull()
   })
