@@ -35,6 +35,7 @@
 
 <main id="main" class="wrap">
   <section id="map-section" class="map-row" aria-label="Map">
+    <div class="map-col">
     <div class="map-box">
       <canvas id="map" tabindex="0" aria-label="Dot map. Scroll or pinch to zoom, drag to move, arrow keys and plus or minus with the map focused." role="img"></canvas>
       <div class="corner tl" aria-hidden="true"></div><div class="corner tr" aria-hidden="true"></div>
@@ -60,6 +61,8 @@
         <span class="cap">Scroll to zoom · drag to move</span>
       </div>
       <div id="tooltip" class="tooltip" hidden></div>
+    </div>
+    <p class="map-updated mono small muted" id="map-updated"></p>
     </div>
 
     <aside class="side">
