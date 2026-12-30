@@ -1,8 +1,8 @@
 import './styles.css'
-import { DotMap } from './map'
-import { BASE_LAYERS, breakdown, cityValue, dietChoices, isDietLayer, mapCells, mapCities, rankCities, unit, type Layer } from './layers'
+import { DETAIL_ZOOM, DotMap } from './map'
+import { BASE_LAYERS, breakdown, cellsFromRows, cityValue, dietChoices, isDietLayer, mapCells, mapCities, rankCities, unit, type Layer } from './layers'
 import { contributeUrl } from './links'
-import { isStats, type DietInfo, type Stats } from './stats'
+import { isDetailTile, isStats, type Cell, type DietInfo, type Stats } from './stats'
 
 // Where the numbers come from: the nightly file on WeOuttie's data CDN in a
 // production build (fetched from there directly: the host cannot proxy it),
@@ -71,10 +71,44 @@ function start(stats: Stats, landDots: Array<[number, number]>, diets: DietInfo[
     return `${fmt(b.total)} dishes · ${fmt(b.confirmed)} confirmed`
   }
 
+  // Detail tiles: fetched for the area in view once zoomed in, kept for the visit.
+  const detail = stats.detail
+  const tileRows = new Map<string, Cell[]>()
+  const tilesAsked = new Set<string>()
+  const knownTiles = new Set(detail?.tiles ?? [])
+  function pushDetail() {
+    if (!detail) return
+    map.setDetail(cellsFromRows([...tileRows.values()].flat(), state.layer), detail.deg, new Set(tileRows.keys()))
+  }
+  function loadTiles(v: { zoom: number; south: number; west: number; north: number; east: number }) {
+    // Start a little before the switch so tiles are usually there when it happens.
+    if (!detail || v.zoom < DETAIL_ZOOM * 0.6) return
+    for (let lat = Math.floor(v.south); lat <= Math.floor(v.north); lat++) {
+      for (let lng = Math.floor(v.west); lng <= Math.floor(v.east); lng++) {
+        const id = `${lat}_${lng}`
+        if (!knownTiles.has(id) || tilesAsked.has(id)) continue
+        tilesAsked.add(id)
+        fetch(new URL(`detail/${id}.json`, new URL(STATS_URL, location.href)))
+          .then((r) => (r.ok ? r.json() : null))
+          .then((t: unknown) => {
+            if (!isDetailTile(t)) throw new Error(`detail tile ${id} is not in the expected format`)
+            tileRows.set(id, t.rows)
+            pushDetail()
+          })
+          .catch((err) => {
+            // Leave the main cells showing there; allow another try in a minute.
+            console.warn(err)
+            setTimeout(() => tilesAsked.delete(id), 60_000)
+          })
+      }
+    }
+  }
+
   const map = new DotMap({
     canvas: $('map'),
     landDots,
     cellDeg: stats.cells.deg,
+    onViewport: loadTiles,
     onSelect: (id) => setCity(id, true),
     onView: (z) => ($('zoom-level').textContent = `${z.toFixed(1)}×`),
     onHover: (h) => {
@@ -195,6 +229,7 @@ function start(stats: Stats, landDots: Array<[number, number]>, diets: DietInfo[
     $('layer-name').textContent = layerName(state.layer)
     $('layer-total').textContent = layerTotal(state.layer)
     map.setData(mapCells(stats, state.layer), mapCities(stats, state.layer, fmt).map((c) => ({ ...c, label: `${fmt(c.value)}` })))
+    if (tileRows.size) pushDetail()
     renderLayers()
     renderLegend()
     renderRank()

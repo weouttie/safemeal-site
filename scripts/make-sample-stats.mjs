@@ -1,6 +1,7 @@
 // Writes public/data/sample-stats.json: MADE-UP numbers in the real format,
 // so the site can be developed without WeOuttie's servers. "sample": true
 // makes the site say so on screen. Numbers are seeded, so every run is the same.
+// Also writes public/data/detail/<tile>.json, the finer cells shown when zoomed in.
 // Run: npm run sample-stats
 import fs from 'node:fs'
 
@@ -29,7 +30,9 @@ const cities = [
   ['bur', 'Burlington', 'VT', 44.476, -73.212, 400, 0.025],
 ]
 const DEG = 0.03
+const DETAIL_DEG = 0.004
 const cellMap = new Map()
+const detailMap = new Map()
 const cityOut = []
 const dietTot = {}
 for (const d of diets) dietTot[d.id] = { confirmed: 0, canBeMade: 0, likely: d.guessable ? 0 : null, places: 0 }
@@ -41,9 +44,12 @@ for (const [id, name, region, lat, lng, places, spread] of cities) {
     const key = `${Math.floor(plat / DEG)}:${Math.floor(plng / DEG)}`
     let c = cellMap.get(key)
     if (!c) { c = [+(Math.floor(plat / DEG) * DEG).toFixed(3), +(Math.floor(plng / DEG) * DEG).toFixed(3), 0, 0, {}]; cellMap.set(key, c) }
-    c[2]++; city.places++
+    const dkey = `${Math.floor(plat / DETAIL_DEG)}:${Math.floor(plng / DETAIL_DEG)}`
+    let dc = detailMap.get(dkey)
+    if (!dc) { dc = [+(Math.floor(plat / DETAIL_DEG) * DETAIL_DEG).toFixed(3), +(Math.floor(plng / DETAIL_DEG) * DETAIL_DEG).toFixed(3), 0, 0, {}]; detailMap.set(dkey, dc) }
+    c[2]++; dc[2]++; city.places++
     if (rand() < 0.065) {
-      c[3]++; city.menus++; menusAll++
+      c[3]++; dc[3]++; city.menus++; menusAll++
       const dishes = 15 + Math.floor(rand() * 50); dishesAll += dishes
       // Indian kitchens around Edison, Jersey City and Queens carry most Sattvic and Jain dishes.
       const boost = id === 'edi' || id === 'jc' ? 6 : id === 'nyc' ? 2 : 1
@@ -55,8 +61,9 @@ for (const [id, name, region, lat, lng, places, spread] of cities) {
         if (conf + can + (lik ?? 0) === 0) continue
         const cd = (c[4][d.id] ??= [0, 0, d.guessable ? 0 : null])
         const yd = (city.diets[d.id] ??= [0, 0, d.guessable ? 0 : null])
-        cd[0] += conf; cd[1] += can; yd[0] += conf; yd[1] += can
-        if (lik !== null) { cd[2] += lik; yd[2] += lik; dietTot[d.id].likely += lik }
+        const dd = (dc[4][d.id] ??= [0, 0, d.guessable ? 0 : null])
+        cd[0] += conf; cd[1] += can; yd[0] += conf; yd[1] += can; dd[0] += conf; dd[1] += can
+        if (lik !== null) { cd[2] += lik; yd[2] += lik; dd[2] += lik; dietTot[d.id].likely += lik }
         dietTot[d.id].confirmed += conf; dietTot[d.id].canBeMade += can; dietTot[d.id].places++
       }
     }
@@ -67,6 +74,19 @@ for (const [id, name, region, lat, lng, places, spread] of cities) {
   cityOut.push(city)
 }
 const rows = [...cellMap.values()].map((c) => (Object.keys(c[4]).length ? c : c.slice(0, 4)))
+// Detail tiles: 1-degree squares named by their south-west corner, each cell in the tile holding its centre.
+const tiles = new Map()
+for (const c of detailMap.values()) {
+  const id = `${Math.floor(c[0] + DETAIL_DEG / 2)}_${Math.floor(c[1] + DETAIL_DEG / 2)}`
+  if (!tiles.has(id)) tiles.set(id, [])
+  tiles.get(id).push(Object.keys(c[4]).length ? c : c.slice(0, 4))
+}
+const detailDir = new URL('../public/data/detail/', import.meta.url)
+fs.rmSync(detailDir, { recursive: true, force: true })
+fs.mkdirSync(detailDir, { recursive: true })
+for (const [id, tileRows] of tiles) {
+  fs.writeFileSync(new URL(`${id}.json`, detailDir), JSON.stringify({ version: 1, generatedAt: '2026-12-30T08:00:00Z', license: 'CC-BY-4.0', deg: DETAIL_DEG, tileDeg: 1, tile: id, rows: tileRows }))
+}
 const places = cityOut.reduce((a, c) => a + c.places, 0)
 const confirmed = Object.values(dietTot).reduce((a, d) => a + d.confirmed, 0)
 const contributors = cityOut.reduce((a, c) => a + (c.contributors ?? 1), 0)
@@ -86,7 +106,8 @@ const stats = {
     { id: 'osm', label: 'OpenStreetMap', places: Math.round(places * 0.05) },
     { id: 'wikidata', label: 'Wikidata', places: places - Math.round(places * 0.86) - Math.round(places * 0.06) - Math.round(places * 0.05) },
   ],
-  diets: dietTot, cities: cityOut.sort((a, b) => b.places - a.places), cells: { deg: DEG, rows }, monthly,
+  diets: dietTot, cities: cityOut.sort((a, b) => b.places - a.places), cells: { deg: DEG, rows },
+  detail: { deg: DETAIL_DEG, tileDeg: 1, tiles: [...tiles.keys()].sort() }, monthly,
 }
 fs.writeFileSync(new URL('../public/data/sample-stats.json', import.meta.url), JSON.stringify(stats))
-console.log(`sample-stats.json: ${places} places, ${rows.length} cells, ${cityOut.length} cities`)
+console.log(`sample-stats.json: ${places} places, ${rows.length} cells, ${cityOut.length} cities; ${tiles.size} detail tiles, ${detailMap.size} detail cells`)
