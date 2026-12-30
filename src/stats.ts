@@ -1,6 +1,7 @@
 // The public stats file (version 1). docs/stats-format.md describes it.
-// Everything here is an aggregate: counts per city, per map cell and per diet.
-// No person, account or single contribution appears in it.
+// Everything here is an aggregate (counts per city, per map cell and per diet),
+// except `leaders`: the top contributors whose WeOuttie profiles are public.
+// No account id, email, place or single contribution appears in it.
 
 /** Dish counts for one diet: [confirmed, canBeMade, likely]. likely is null
  *  for diets that are never guessed (allergens, halal, kosher, Jain...). */
@@ -28,6 +29,18 @@ export interface City {
   diets: Record<string, DishCounts>
 }
 
+/** A contributor with a public profile at weouttie.com/c/<handle>. */
+export interface Leader {
+  handle: string
+  /** First name and last initial. */
+  name: string
+  /** Menu 20, fix 10, photo 5, rating 5: the same weights as the app's board. */
+  score: number
+  totals: { menus: number; fixes: number; photos: number; reviews: number }
+  /** Up to 3 neighbourhood names. */
+  areas: string[]
+}
+
 /** One map cell: [lat, lng, places, menus, diets?]. lat/lng is the cell's south-west corner. */
 export type Cell = [number, number, number, number, Record<string, DishCounts>?]
 
@@ -52,6 +65,8 @@ export interface Stats {
   diets: Record<string, DietTotal>
   cities: City[]
   cells: { deg: number; rows: Cell[] }
+  /** Top contributors with public profiles, best first. Optional (absent in older files). */
+  leaders?: Leader[]
   /** Finer cells for zoomed-in maps, one file per 1-degree tile at detail/<tile>.json next to stats.json. Optional. */
   detail?: { deg: number; tileDeg: number; tiles: string[] }
   monthly: Array<{ month: string; confirmed: number; places: number; menus: number }>

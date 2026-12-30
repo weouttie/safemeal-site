@@ -1,9 +1,9 @@
 import './styles.css'
 import { DETAIL_ZOOM, DotMap } from './map'
 import { BASE_LAYERS, breakdown, cellsFromRows, cityValue, dietChoices, isDietLayer, mapCells, mapCities, rankCities, unit, type Layer } from './layers'
-import { contributeUrl } from './links'
+import { contributeUrl, profileUrl } from './links'
 import { ago } from './time'
-import { isDetailTile, isStats, type Cell, type DietInfo, type Stats } from './stats'
+import { isDetailTile, isStats, type Cell, type DietInfo, type Leader, type Stats } from './stats'
 
 // Where the numbers come from: the nightly file on WeOuttie's data CDN in a
 // production build (fetched from there directly: the host cannot proxy it),
@@ -348,10 +348,40 @@ function start(stats: Stats, landDots: Array<[number, number]>, diets: DietInfo[
     el('span', {}, 'Visitors agree'), el('span', { class: 'mono' }, fmt(ev.visitors)),
   )
 
+  // Files made before the list shipped have no `leaders`: keep the section hidden.
+  $('contributors').hidden = !stats.leaders
+  if (stats.leaders) renderLeaders(stats.leaders)
+
   const cities = stats.cities.filter((c) => c.places >= stats.minCityPlaces)
   map.fit(cities.map((c) => ({ lat: c.lat, lng: c.lng })))
   map.select(state.city, false)
   refresh()
+}
+
+/** Top contributors, each linking to their WeOuttie profile. */
+function renderLeaders(leaders: Leader[]) {
+  const kinds: Array<[keyof Leader['totals'], string, string]> = [
+    ['menus', 'menu', 'menus'],
+    ['fixes', 'fix', 'fixes'],
+    ['photos', 'photo', 'photos'],
+    ['reviews', 'rating', 'ratings'],
+  ]
+  const rows = leaders.slice(0, 25).flatMap((l, i) => {
+    const href = profileUrl(l.handle)
+    if (!href) return []
+    const what = kinds.filter(([k]) => l.totals[k] > 0).map(([k, one, many]) => `${fmt(l.totals[k])} ${l.totals[k] === 1 ? one : many}`).join(' · ')
+    const link = el('a', { href, class: 'who' }, el('span', { class: 'name' }, l.name), el('span', { class: 'mono small muted' }, `@${l.handle}`))
+    return [
+      el(
+        'li',
+        {},
+        el('span', { class: 'mono place' }, String(i + 1).padStart(2, '0')),
+        el('span', { class: 'body' }, link, el('span', { class: 'small muted' }, [what, l.areas.join(', ')].filter(Boolean).join(' — '))),
+        el('span', { class: 'mono score' }, fmt(l.score)),
+      ),
+    ]
+  })
+  $('leaders').replaceChildren(...(rows.length ? rows : [el('li', { class: 'empty small muted' }, 'No public contributors yet. Be the first.')]))
 }
 
 load()

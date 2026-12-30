@@ -19,7 +19,7 @@ The site is **read-only**. It has no accounts, no sign-up, no keys, and no serve
 
 | File | What | Made by |
 |---|---|---|
-| [`stats.json`](https://d2noutd99sicw7.cloudfront.net/stats.json) | Every number on the page, counted each night. Aggregates only: no person, account or single contribution is in it. [Format](docs/stats-format.md). | WeOuttie's nightly job |
+| [`stats.json`](https://d2noutd99sicw7.cloudfront.net/stats.json) | Every number on the page, counted each night. Aggregates, plus the top contributors with public profiles (handle, first name and initial, totals, neighbourhoods). No account id, email or single contribution is in it. [Format](docs/stats-format.md). | WeOuttie's nightly job |
 | `public/data/land-dots.json` | The dim land dots | `npm run land-dots` (from [us-atlas](https://github.com/topojson/us-atlas), ISC, US Census Bureau boundaries) |
 | `public/data/diets.json` | The diet list | Copied from the data repo's `vocab/diets.json` |
 
