@@ -4,9 +4,10 @@ import { BASE_LAYERS, breakdown, cityValue, dietChoices, isDietLayer, mapCells, 
 import { contributeUrl } from './links'
 import { isStats, type DietInfo, type Stats } from './stats'
 
-// Where the numbers come from. Production serves the nightly file at
-// /data/stats.json; without VITE_STATS_URL, development uses the sample.
-const STATS_URL = import.meta.env.VITE_STATS_URL ?? '/data/sample-stats.json'
+// Where the numbers come from: the nightly file at /data/stats.json in a
+// production build, the made-up sample in development. VITE_STATS_URL
+// overrides both (e.g. VITE_STATS_URL=/data/sample-stats.json npm run build).
+const STATS_URL = import.meta.env.VITE_STATS_URL ?? (import.meta.env.DEV ? '/data/sample-stats.json' : '/data/stats.json')
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T

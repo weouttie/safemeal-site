@@ -34,7 +34,11 @@ npm test
 npm run build
 ```
 
-Without `VITE_STATS_URL` the site uses `public/data/sample-stats.json`: made-up numbers in the real format, with a banner saying so. Regenerate it with `npm run sample-stats`.
+In development the site uses `public/data/sample-stats.json`: made-up numbers in the real format, with a banner saying so. Regenerate it with `npm run sample-stats`. A production build reads `/data/stats.json`; to preview a build with the sample, run `VITE_STATS_URL=/data/sample-stats.json npm run build && npm run preview`.
+
+## Hosting
+
+AWS Amplify Hosting builds the `main` branch ([amplify.yml](amplify.yml)) and sends the security headers in [customHttp.yml](customHttp.yml). `/data/stats.json` is served from the nightly counting job's storage through a rewrite on the hosting side. Pull requests and forks are never deployed.
 
 ## Contributing
 
