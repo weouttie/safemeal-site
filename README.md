@@ -19,7 +19,7 @@ The site is **read-only**. It has no accounts, no sign-up, no keys, and no serve
 
 | File | What | Made by |
 |---|---|---|
-| `/data/stats.json` | Every number on the page, counted each night. Aggregates only: no person, account or single contribution is in it. [Format](docs/stats-format.md). | WeOuttie's nightly job |
+| [`stats.json`](https://d2noutd99sicw7.cloudfront.net/stats.json) | Every number on the page, counted each night. Aggregates only: no person, account or single contribution is in it. [Format](docs/stats-format.md). | WeOuttie's nightly job |
 | `public/data/land-dots.json` | The dim land dots | `npm run land-dots` (from [us-atlas](https://github.com/topojson/us-atlas), ISC, US Census Bureau boundaries) |
 | `public/data/diets.json` | The diet list | Copied from the data repo's `vocab/diets.json` |
 
@@ -34,11 +34,11 @@ npm test
 npm run build
 ```
 
-In development the site uses `public/data/sample-stats.json`: made-up numbers in the real format, with a banner saying so. Regenerate it with `npm run sample-stats`. A production build reads `/data/stats.json`; to preview a build with the sample, run `VITE_STATS_URL=/data/sample-stats.json npm run build && npm run preview`.
+In development the site uses `public/data/sample-stats.json`: made-up numbers in the real format, with a banner saying so. Regenerate it with `npm run sample-stats`. A production build reads the live file from the data CDN; to preview a build with the sample, run `VITE_STATS_URL=/data/sample-stats.json npm run build && npm run preview`.
 
 ## Hosting
 
-AWS Amplify Hosting builds the `main` branch ([amplify.yml](amplify.yml)) and sends the security headers in [customHttp.yml](customHttp.yml). `/data/stats.json` is served from the nightly counting job's storage through a rewrite on the hosting side. Pull requests and forks are never deployed.
+AWS Amplify (Gen 3) builds the `main` branch. Pull requests and forks are never deployed. The live numbers are fetched straight from the nightly job's CDN (it sends `Access-Control-Allow-Origin: *`; the file holds public totals only), and the page's Content-Security-Policy allows that one host. Gen 3 cannot set response headers for a plain static site, so the security policy lives in a `<meta>` tag in [index.html](index.html).
 
 ## Contributing
 
