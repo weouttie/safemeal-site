@@ -175,3 +175,12 @@ select { font: inherit; font-size: 14px; min-height: 44px; padding: 0 12px; bord
 /* For restaurants */
 .perks { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
 .perks li { line-height: 1.5; }
+
+.places-head { display: inline-flex; align-items: center; gap: 6px; }
+.info-btn { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--muted); background: none; color: var(--muted); font: 600 11px/1 var(--mono); letter-spacing: 0; text-transform: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; position: relative; }
+.info-btn::after { content: ""; position: absolute; inset: -13px; }
+.info-btn:hover, .info-btn[aria-expanded="true"] { border-color: var(--cream); color: var(--cream); }
+.info-note { margin: 10px 0 4px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; color: var(--muted); line-height: 1.5; }
+.info-note p { margin: 0 0 8px; }
+.info-note p:last-child { margin: 0; }
+.info-note strong { color: var(--text); }
