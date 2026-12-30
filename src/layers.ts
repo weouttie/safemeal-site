@@ -76,10 +76,10 @@ export interface DietRow {
   places: number
 }
 
-/** Every active diet, most places covered first; diets with none yet come last, by name. */
+/** Every diet on the list (active or proposed), most places covered first; diets with none yet come last, by name. */
 export function dietsByCoverage(stats: Stats, diets: DietInfo[]): DietRow[] {
   return diets
-    .filter((d) => d.status === 'active')
+    .filter((d) => d.status === 'active' || d.status === 'proposed')
     .map((info) => ({ info, places: stats.diets[info.id]?.places ?? 0 }))
     .sort((a, b) => b.places - a.places || a.info.name.localeCompare(b.info.name))
 }
