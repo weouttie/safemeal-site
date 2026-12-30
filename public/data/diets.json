@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "about": "Diets and restrictions Project Safe Meal tracks. Each entry says how it may be shown. icon is an Ionicons name (ionic.io/ionicons, MIT); abbr is shown when there is no fitting icon. guessable: whether a 'likely' (grey) state may ever be shown; allergen and religious entries are never guessed. Propose additions with the 'Propose a diet or detail' issue form.",
+  "states": {
+    "marked": "Shown in colour. The menu marks it, the owner states it, or a certification was checked in the certifier's register. A fact about a document or a statement, never a safety guarantee.",
+    "likely": "Shown in grey. Not marked, but strong clues on the menu suggest it. Only for entries with guessable: true.",
+    "none": "Not shown."
+  },
+  "diets": [
+    { "id": "VEGAN", "name": "Vegan", "kind": "lifestyle", "icon": "leaf", "abbr": "VG", "guessable": true, "implies": ["VEGETARIAN", "DAIRY_FREE", "EGG_FREE"], "status": "active" },
+    { "id": "VEGETARIAN", "name": "Vegetarian", "kind": "lifestyle", "icon": "nutrition", "abbr": "V", "guessable": true, "implies": [], "status": "active" },
+    { "id": "PESCATARIAN", "name": "Pescatarian", "kind": "lifestyle", "icon": "fish", "abbr": "P", "guessable": false, "implies": [], "status": "active" },
+    { "id": "PLANT_FORWARD", "name": "Plant-forward", "kind": "lifestyle", "icon": "flower", "abbr": "PF", "guessable": false, "implies": [], "status": "proposed" },
+    { "id": "KETO", "name": "Keto", "kind": "lifestyle", "icon": "flame", "abbr": "K+", "guessable": false, "implies": [], "status": "active" },
+    { "id": "PALEO", "name": "Paleo", "kind": "lifestyle", "icon": "bonfire", "abbr": "PA", "guessable": false, "implies": [], "status": "active" },
+    { "id": "LOW_FODMAP", "name": "Low FODMAP", "kind": "medical", "icon": null, "abbr": "LF", "guessable": false, "implies": [], "status": "active" },
+    { "id": "LOW_SODIUM", "name": "Low sodium", "kind": "medical", "icon": null, "abbr": "Na", "guessable": false, "implies": [], "status": "active" },
+    { "id": "GLUTEN_FREE", "name": "Gluten-free", "kind": "allergen", "icon": null, "abbr": "GF", "guessable": false, "implies": [], "status": "active" },
+    { "id": "DAIRY_FREE", "name": "Dairy-free", "kind": "allergen", "icon": null, "abbr": "DF", "guessable": false, "implies": [], "status": "active" },
+    { "id": "EGG_FREE", "name": "Egg-free", "kind": "allergen", "icon": "egg", "abbr": "EF", "guessable": false, "implies": [], "status": "active" },
+    { "id": "NUT_FREE", "name": "Tree-nut-free", "kind": "allergen", "icon": null, "abbr": "TN", "guessable": false, "implies": [], "status": "active" },
+    { "id": "PEANUT_FREE", "name": "Peanut-free", "kind": "allergen", "icon": null, "abbr": "PN", "guessable": false, "implies": [], "status": "active" },
+    { "id": "SOY_FREE", "name": "Soy-free", "kind": "allergen", "icon": null, "abbr": "SY", "guessable": false, "implies": [], "status": "active" },
+    { "id": "SESAME_FREE", "name": "Sesame-free", "kind": "allergen", "icon": null, "abbr": "SE", "guessable": false, "implies": [], "status": "active" },
+    { "id": "SHELLFISH_FREE", "name": "Shellfish-free", "kind": "allergen", "icon": null, "abbr": "SF", "guessable": false, "implies": [], "status": "active" },
+    { "id": "FISH_FREE", "name": "Fish-free", "kind": "allergen", "icon": null, "abbr": "FF", "guessable": false, "implies": [], "status": "active" },
+    { "id": "HALAL", "name": "Halal", "kind": "religious", "icon": null, "abbr": "H", "guessable": false, "implies": [], "status": "active", "note": "Marked only from a certification checked in the named agency's register, or the owner's dated statement naming the agency." },
+    { "id": "KOSHER", "name": "Kosher", "kind": "religious", "icon": null, "abbr": "K", "guessable": false, "implies": [], "status": "active", "note": "Marked only from a certification checked in the named agency's register, or the owner's dated statement naming the agency." },
+    { "id": "JAIN", "name": "Jain", "kind": "religious", "icon": null, "abbr": "J", "guessable": false, "implies": ["SATTVIC", "VEGETARIAN"], "status": "active" },
+    { "id": "SATTVIC", "name": "Sattvic (no onion or garlic)", "kind": "religious", "icon": null, "abbr": "SA", "guessable": true, "implies": ["VEGETARIAN"], "status": "active" },
+    { "id": "NO_PORK", "name": "No pork", "kind": "religious", "icon": null, "abbr": "NP", "guessable": false, "implies": [], "status": "active" },
+    { "id": "NO_BEEF", "name": "No beef", "kind": "religious", "icon": null, "abbr": "NB", "guessable": false, "implies": [], "status": "active" },
+    { "id": "ALCOHOL_FREE", "name": "Alcohol-free venue", "kind": "religious", "icon": "ban", "abbr": "AF", "guessable": false, "implies": [], "status": "active" }
+  ]
+}

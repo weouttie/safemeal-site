@@ -1,0 +1,429 @@
+// The dot map: a canvas you can zoom (wheel, pinch, buttons, keys) and drag.
+// Dim dots are land; lit dots are map cells with data, brighter with more.
+// It draws only aggregates from the stats file.
+import { project, unproject, type Point } from './projection'
+
+export interface MapCell {
+  lat: number
+  lng: number
+  /** The value for the current layer. 0 cells are not drawn. */
+  value: number
+  /** Share of the value that is confirmed (0..1), drawn as the dot's colour; null = not a diet layer. */
+  confirmedShare: number | null
+}
+
+export interface MapCity {
+  id: string
+  name: string
+  lat: number
+  lng: number
+  value: number
+  label: string
+}
+
+export interface MapOptions {
+  canvas: HTMLCanvasElement
+  landDots: Array<[number, number]>
+  cellDeg: number
+  onSelect: (cityId: string) => void
+  onHover: (info: { lat: number; lng: number; cell: MapCell | null; x: number; y: number } | null) => void
+  onView: (zoom: number) => void
+}
+
+const INK = '#070A1F'
+const LAND = '#1F275C'
+const GRID = '#121842'
+const CREAM = '#FDE19D'
+const GOLD = '#B89550'
+const BLUE = '#46509A'
+const TEXT = '#F4F1E8'
+
+const MIN_ZOOM = 1
+const MAX_ZOOM = 60
+
+export class DotMap {
+  private ctx: CanvasRenderingContext2D
+  private land: Point[]
+  private cells: Array<MapCell & Point> = []
+  private cities: Array<MapCity & Point> = []
+  private selected: string | null = null
+  private maxValue = 1
+  /** View: zoom and the projected point at the canvas centre. */
+  private zoom = 1
+  private cx = 0
+  private cy = 0
+  private base = 1
+  private width = 0
+  private height = 0
+  private dpr = 1
+  private pointers = new Map<number, { x: number; y: number }>()
+  private drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null
+  private pinch: { dist: number; zoom: number } | null = null
+  private anim: number | null = null
+  private frame: number | null = null
+  private reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  private pulse = 0
+  private home = { lat: 41.2, lng: -74.6, zoom: 1 }
+
+  constructor(private opts: MapOptions) {
+    const ctx = opts.canvas.getContext('2d')
+    if (!ctx) throw new Error('Canvas is not available')
+    this.ctx = ctx
+    this.land = opts.landDots.map(([lat, lng]) => project(lat, lng))
+    this.bind()
+    new ResizeObserver(() => this.resize()).observe(opts.canvas)
+    this.resize()
+  }
+
+  setData(cells: MapCell[], cities: MapCity[]) {
+    this.cells = cells.filter((c) => c.value > 0).map((c) => ({ ...c, ...project(c.lat + this.opts.cellDeg / 2, c.lng + this.opts.cellDeg / 2) }))
+    this.cities = cities.map((c) => ({ ...c, ...project(c.lat, c.lng) }))
+    // Brightness scale: the 98th percentile, so one huge cell doesn't dim the rest.
+    const sorted = this.cells.map((c) => c.value).sort((a, b) => a - b)
+    this.maxValue = Math.max(1, sorted[Math.floor(sorted.length * 0.98)] ?? 1)
+    this.draw()
+  }
+
+  /** Frames the given points (or keeps the current view when there are none). */
+  fit(points: Array<{ lat: number; lng: number }>, animate = false) {
+    if (!points.length) return
+    const p = points.map((q) => project(q.lat, q.lng))
+    const xs = p.map((q) => q.x), ys = p.map((q) => q.y)
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys)
+    const spanX = Math.max(0.5, maxX - minX) * 1.35, spanY = Math.max(0.5, maxY - minY) * 1.35
+    const zoom = Math.min(this.width / (spanX * this.base), this.height / (spanY * this.base))
+    const c = unproject((minX + maxX) / 2, (minY + maxY) / 2)
+    this.home = { lat: c.lat, lng: c.lng, zoom: clamp(zoom, MIN_ZOOM, MAX_ZOOM) }
+    this.flyTo(c.lat, c.lng, this.home.zoom, animate)
+  }
+
+  reset() {
+    this.flyTo(this.home.lat, this.home.lng, this.home.zoom, true)
+  }
+
+  select(cityId: string | null, fly: boolean) {
+    this.selected = cityId
+    const c = this.cities.find((q) => q.id === cityId)
+    if (c && fly) this.flyTo(c.lat, c.lng, Math.max(this.zoom, this.home.zoom * 4.5), true)
+    else this.draw()
+  }
+
+  zoomBy(f: number) {
+    this.zoomAround(this.width / 2, this.height / 2, f, true)
+  }
+
+  panBy(dx: number, dy: number) {
+    this.cx -= dx / (this.base * this.zoom)
+    this.cy -= dy / (this.base * this.zoom)
+    this.draw()
+  }
+
+  private resize() {
+    const r = this.opts.canvas.getBoundingClientRect()
+    this.dpr = Math.min(2, window.devicePixelRatio || 1)
+    const firstSize = this.width === 0
+    this.width = r.width
+    this.height = r.height
+    this.opts.canvas.width = Math.round(r.width * this.dpr)
+    this.opts.canvas.height = Math.round(r.height * this.dpr)
+    // One degree of latitude is `base` px at zoom 1: the whole contiguous US fits.
+    this.base = Math.min(r.width / 62, r.height / 28)
+    if (firstSize) {
+      const c = project(this.home.lat, this.home.lng)
+      this.cx = c.x
+      this.cy = c.y
+    }
+    this.draw()
+  }
+
+  private toScreen(p: Point) {
+    const s = this.base * this.zoom
+    return { x: (p.x - this.cx) * s + this.width / 2, y: (p.y - this.cy) * s + this.height / 2 }
+  }
+
+  private toWorld(x: number, y: number): Point {
+    const s = this.base * this.zoom
+    return { x: (x - this.width / 2) / s + this.cx, y: (y - this.height / 2) / s + this.cy }
+  }
+
+  private zoomAround(x: number, y: number, f: number, animate: boolean) {
+    const z = clamp(this.zoom * f, MIN_ZOOM, MAX_ZOOM)
+    const before = this.toWorld(x, y)
+    const s = this.base * z
+    const cx = before.x - (x - this.width / 2) / s
+    const cy = before.y - (y - this.height / 2) / s
+    const c = unproject(cx, cy)
+    this.flyTo(c.lat, c.lng, z, animate)
+  }
+
+  private flyTo(lat: number, lng: number, zoom: number, animate: boolean) {
+    const target = project(lat, lng)
+    if (this.anim) cancelAnimationFrame(this.anim)
+    if (!animate || this.reduced.matches) {
+      this.cx = target.x
+      this.cy = target.y
+      this.zoom = zoom
+      this.opts.onView(this.zoom)
+      this.draw()
+      return
+    }
+    const from = { cx: this.cx, cy: this.cy, z: this.zoom }
+    const start = performance.now()
+    const dur = 650
+    const step = (t: number) => {
+      const k = Math.min(1, (t - start) / dur)
+      const e = 1 - Math.pow(1 - k, 3)
+      // Zoom moves in log space so it feels even at every scale.
+      this.zoom = Math.exp(Math.log(from.z) + (Math.log(zoom) - Math.log(from.z)) * e)
+      this.cx = from.cx + (target.x - from.cx) * e
+      this.cy = from.cy + (target.y - from.cy) * e
+      this.opts.onView(this.zoom)
+      this.draw()
+      this.anim = k < 1 ? requestAnimationFrame(step) : null
+    }
+    this.anim = requestAnimationFrame(step)
+  }
+
+  private bind() {
+    const cv = this.opts.canvas
+    cv.addEventListener('wheel', (e) => {
+      e.preventDefault()
+      const r = cv.getBoundingClientRect()
+      this.zoomAround(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0018), false)
+    }, { passive: false })
+    cv.addEventListener('dblclick', (e) => {
+      const r = cv.getBoundingClientRect()
+      this.zoomAround(e.clientX - r.left, e.clientY - r.top, 2, true)
+    })
+    cv.addEventListener('pointerdown', (e) => {
+      cv.setPointerCapture(e.pointerId)
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (this.pointers.size === 1) this.drag = { x: e.clientX, y: e.clientY, cx: this.cx, cy: this.cy, moved: false }
+      if (this.pointers.size === 2) {
+        const [a, b] = [...this.pointers.values()]
+        this.pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), zoom: this.zoom }
+        this.drag = null
+      }
+    })
+    cv.addEventListener('pointermove', (e) => {
+      const r = cv.getBoundingClientRect()
+      const x = e.clientX - r.left, y = e.clientY - r.top
+      if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (this.pinch && this.pointers.size === 2) {
+        const [a, b] = [...this.pointers.values()]
+        const f = (this.pinch.zoom * Math.hypot(a.x - b.x, a.y - b.y) / this.pinch.dist) / this.zoom
+        this.zoomAround((a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, f, false)
+        return
+      }
+      if (this.drag) {
+        const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y
+        if (!this.drag.moved && Math.hypot(dx, dy) > 4) {
+          this.drag.moved = true
+          cv.style.cursor = 'grabbing'
+        }
+        if (this.drag.moved) {
+          const s = this.base * this.zoom
+          this.cx = this.drag.cx - dx / s
+          this.cy = this.drag.cy - dy / s
+          this.draw()
+          return
+        }
+      }
+      const w = this.toWorld(x, y)
+      const ll = unproject(w.x, w.y)
+      this.opts.onHover({ ...ll, cell: this.cellAt(x, y), x, y })
+    })
+    const end = (e: PointerEvent) => {
+      this.pointers.delete(e.pointerId)
+      if (this.pointers.size < 2) this.pinch = null
+      if (this.drag && !this.drag.moved && e.type === 'pointerup') {
+        const r = cv.getBoundingClientRect()
+        const hit = this.cityAt(e.clientX - r.left, e.clientY - r.top)
+        if (hit) this.opts.onSelect(hit.id)
+      }
+      this.drag = null
+      cv.style.cursor = 'grab'
+    }
+    cv.addEventListener('pointerup', end)
+    cv.addEventListener('pointercancel', end)
+    cv.addEventListener('pointerleave', () => this.opts.onHover(null))
+    cv.addEventListener('keydown', (e) => {
+      const step = 80
+      const keys: Record<string, () => void> = {
+        '+': () => this.zoomBy(1.6), '=': () => this.zoomBy(1.6), '-': () => this.zoomBy(1 / 1.6),
+        ArrowLeft: () => this.panBy(step, 0), ArrowRight: () => this.panBy(-step, 0),
+        ArrowUp: () => this.panBy(0, step), ArrowDown: () => this.panBy(0, -step), '0': () => this.reset(),
+      }
+      const fn = keys[e.key]
+      if (fn) {
+        e.preventDefault()
+        fn()
+      }
+    })
+  }
+
+  private cityAt(x: number, y: number) {
+    let best: (MapCity & Point) | null = null
+    let bestD = 22
+    for (const c of this.cities) {
+      const p = this.toScreen(c)
+      const d = Math.hypot(p.x - x, p.y - y)
+      if (d < bestD) {
+        bestD = d
+        best = c
+      }
+    }
+    return best
+  }
+
+  private cellAt(x: number, y: number): MapCell | null {
+    const w = this.toWorld(x, y)
+    const ll = unproject(w.x, w.y)
+    const d = this.opts.cellDeg
+    const lat = Math.floor(ll.lat / d) * d, lng = Math.floor(ll.lng / d) * d
+    return this.cells.find((c) => Math.abs(c.lat - lat) < d / 4 && Math.abs(c.lng - lng) < d / 4) ?? null
+  }
+
+  private draw() {
+    if (this.frame !== null) return
+    this.frame = requestAnimationFrame(() => {
+      this.frame = null
+      this.paint()
+    })
+  }
+
+  private paint() {
+    const { ctx, width: w, height: h } = this
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
+    ctx.fillStyle = INK
+    ctx.fillRect(0, 0, w, h)
+    const s = this.base * this.zoom
+
+    // Graticule every degree (every 0.1 degree once zoomed far in).
+    const g = this.zoom > 12 ? 0.1 : this.zoom > 4 ? 0.5 : 1
+    ctx.strokeStyle = GRID
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    const tl = this.toWorld(0, 0), br = this.toWorld(w, h)
+    for (let x = Math.floor(tl.x / g) * g; x <= br.x; x += g) {
+      const sx = (x - this.cx) * s + w / 2
+      ctx.moveTo(sx, 0)
+      ctx.lineTo(sx, h)
+    }
+    for (let y = Math.floor(tl.y / g) * g; y <= br.y; y += g) {
+      const sy = (y - this.cy) * s + h / 2
+      ctx.moveTo(0, sy)
+      ctx.lineTo(w, sy)
+    }
+    ctx.stroke()
+
+    // Land dots stay a few px wide at any zoom so the map reads as dots.
+    const landR = clamp(0.035 * s, 0.8, 2.6)
+    ctx.fillStyle = LAND
+    ctx.beginPath()
+    for (const p of this.land) {
+      const x = (p.x - this.cx) * s + w / 2, y = (p.y - this.cy) * s + h / 2
+      if (x < -4 || y < -4 || x > w + 4 || y > h + 4) continue
+      ctx.moveTo(x + landR, y)
+      ctx.arc(x, y, landR, 0, Math.PI * 2)
+    }
+    ctx.fill()
+
+    // Data cells: glow first (additive), then the dot.
+    const cellR = clamp(this.opts.cellDeg * s * 0.42, 1.6, 14)
+    ctx.globalCompositeOperation = 'lighter'
+    for (const c of this.cells) {
+      const x = (c.x - this.cx) * s + w / 2, y = (c.y - this.cy) * s + h / 2
+      if (x < -30 || y < -30 || x > w + 30 || y > h + 30) continue
+      const k = Math.min(1, Math.sqrt(c.value / this.maxValue))
+      if (k < 0.35) continue
+      ctx.globalAlpha = 0.16 * k
+      ctx.fillStyle = CREAM
+      ctx.beginPath()
+      ctx.arc(x, y, cellR * (2 + 3 * k), 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalCompositeOperation = 'source-over'
+    for (const c of this.cells) {
+      const x = (c.x - this.cx) * s + w / 2, y = (c.y - this.cy) * s + h / 2
+      if (x < -10 || y < -10 || x > w + 10 || y > h + 10) continue
+      const k = Math.min(1, Math.sqrt(c.value / this.maxValue))
+      ctx.globalAlpha = 0.45 + 0.55 * k
+      ctx.fillStyle = c.confirmedShare === null ? (k > 0.66 ? CREAM : k > 0.33 ? GOLD : BLUE) : mix(BLUE, CREAM, c.confirmedShare)
+      ctx.beginPath()
+      ctx.arc(x, y, cellR * (0.55 + 0.6 * k), 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+
+    // Cities: ring sized by value; labels for the biggest, or all once zoomed in.
+    const ranked = [...this.cities].sort((a, b) => b.value - a.value)
+    const maxCity = Math.max(1, ranked[0]?.value ?? 1)
+    const labelled = new Set(ranked.slice(0, this.zoom > this.home.zoom * 2 ? 99 : 5).map((c) => c.id))
+    ctx.font = '600 13px "Plus Jakarta Sans", system-ui, sans-serif'
+    // Labels never overlap: the selected city claims its spot first, then the biggest.
+    const taken: Array<{ x: number; y: number; w: number; h: number }> = []
+    const order = [...ranked].sort((a, b) => Number(b.id === this.selected) - Number(a.id === this.selected))
+    const showLabel = new Set<string>()
+    for (const c of order) {
+      if (c.id !== this.selected && !labelled.has(c.id)) continue
+      const p = this.toScreen(c)
+      const r = 6 + 12 * Math.sqrt(c.value / maxCity)
+      const box = { x: p.x + r + 6, y: p.y - 16, w: Math.max(ctx.measureText(c.name).width, c.label.length * 7.5) + 4, h: 34 }
+      if (taken.some((t) => box.x < t.x + t.w && t.x < box.x + box.w && box.y < t.y + t.h && t.y < box.y + box.h)) continue
+      taken.push(box)
+      showLabel.add(c.id)
+    }
+    for (const c of ranked) {
+      const p = this.toScreen(c)
+      if (p.x < -40 || p.y < -40 || p.x > w + 40 || p.y > h + 40) continue
+      const on = c.id === this.selected
+      const r = 6 + 12 * Math.sqrt(c.value / maxCity)
+      if (on) {
+        this.pulse = (performance.now() % 1600) / 1600
+        if (!this.reduced.matches) {
+          ctx.strokeStyle = CREAM
+          ctx.globalAlpha = 1 - this.pulse
+          ctx.lineWidth = 2
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, r + 26 * this.pulse, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.globalAlpha = 1
+          this.draw()
+        }
+      }
+      ctx.lineWidth = on ? 3 : 2
+      ctx.strokeStyle = on ? CREAM : TEXT
+      ctx.fillStyle = 'rgba(7,10,31,0.55)'
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+      if (showLabel.has(c.id)) {
+        const lx = p.x + r + 8
+        ctx.lineWidth = 4
+        ctx.strokeStyle = INK
+        ctx.font = '600 13px "Plus Jakarta Sans", system-ui, sans-serif'
+        ctx.strokeText(c.name, lx, p.y - 2)
+        ctx.fillStyle = TEXT
+        ctx.fillText(c.name, lx, p.y - 2)
+        ctx.font = '500 12px "JetBrains Mono", ui-monospace, monospace'
+        ctx.strokeText(c.label, lx, p.y + 14)
+        ctx.fillStyle = CREAM
+        ctx.fillText(c.label, lx, p.y + 14)
+      }
+    }
+  }
+}
+
+function clamp(v: number, lo: number, hi: number) {
+  return Math.min(hi, Math.max(lo, v))
+}
+
+/** Blends two #rrggbb colours: t=0 gives a, t=1 gives b. */
+export function mix(a: string, b: string, t: number): string {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16))
+  const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16))
+  const k = clamp(t, 0, 1)
+  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join('')
+}

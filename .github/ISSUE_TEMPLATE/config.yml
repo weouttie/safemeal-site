@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Add or fix data (menus, places, diets)
+    url: https://github.com/weouttie/project-safe-meal/issues/new/choose
+    about: Data goes in the Project Safe Meal data repo, or at weouttie.com/contribute.
+  - name: Security problem
+    url: mailto:hello@weouttie.com
+    about: Please email instead of opening a public issue.

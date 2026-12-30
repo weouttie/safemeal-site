@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The site only loads its own files and Google Fonts, and never sends anything anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Project Safe Meal · open dietary data</title>
+<meta name="description" content="What people can eat where, counted in the open: places, menus and dishes per diet, by city. Open data under CC BY 4.0.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the numbers</a>
+<div id="sample-banner" class="banner" hidden>Sample data: these numbers are made up, for building the site.</div>
+
+<header class="top wrap">
+  <a class="brand" href="#main">
+    <span class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8a3 3 0 0 0 6 0V3"/><path d="M10 3v18"/><path d="M17 3c-1.7 1.2-2.5 3.5-2.5 6.5V13h3v8"/></svg></span>
+    <span class="brand-name">Project Safe Meal</span>
+    <span class="tag mono">OPEN DATA</span>
+  </a>
+  <nav class="nav" aria-label="Main">
+    <a href="#map-section">Map</a>
+    <a href="#numbers">Numbers</a>
+    <a href="#dataset">Dataset</a>
+    <a href="#contribute">Contribute</a>
+    <a class="pill-outline" href="https://github.com/weouttie/project-safe-meal">GitHub</a>
+    <a class="pill" data-contribute href="https://weouttie.com/contribute">+ Add data</a>
+  </nav>
+</header>
+
+<main id="main" class="wrap">
+  <section id="map-section" class="map-row" aria-label="Map">
+    <div class="map-box">
+      <canvas id="map" tabindex="0" aria-label="Dot map. Scroll or pinch to zoom, drag to move, arrow keys and plus or minus with the map focused." role="img"></canvas>
+      <div class="corner tl" aria-hidden="true"></div><div class="corner tr" aria-hidden="true"></div>
+      <div class="corner bl" aria-hidden="true"></div><div class="corner br" aria-hidden="true"></div>
+      <div class="sweep" aria-hidden="true"></div>
+      <div class="hud-title">
+        <span class="cap">Live layer</span>
+        <span id="layer-name" class="layer-name">Places</span>
+        <span id="layer-total" class="mono cream small"></span>
+      </div>
+      <a class="pill map-add" data-contribute href="https://weouttie.com/contribute">+ Add to the map</a>
+      <div class="zoom">
+        <div class="zoom-buttons">
+          <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+          <button type="button" id="zoom-reset" aria-label="Show everything">⤢</button>
+        </div>
+        <span id="zoom-level" class="chip mono">1.0×</span>
+      </div>
+      <div class="hud-right">
+        <div class="legend" id="legend"></div>
+        <span id="coords" class="mono small">—</span>
+        <span class="cap">Scroll to zoom · drag to move</span>
+      </div>
+      <div id="tooltip" class="tooltip" hidden></div>
+    </div>
+
+    <aside class="side">
+      <div class="card">
+        <span class="cap">Light the map by</span>
+        <div class="layers" id="layers" role="group" aria-label="Map layer"></div>
+        <label class="diet-pick">
+          <span class="cap">Or a diet</span>
+          <select id="diet-select"><option value="">Choose a diet…</option></select>
+        </label>
+      </div>
+      <div class="card grow">
+        <div class="row-between"><span class="cap">Top cities</span><span id="rank-unit" class="cap"></span></div>
+        <ol class="rank" id="rank"></ol>
+      </div>
+    </aside>
+  </section>
+
+  <section id="city-panel" class="card city" aria-live="polite" hidden></section>
+
+  <section id="numbers" class="totals" aria-label="Totals"></section>
+
+  <section class="bento">
+    <div class="card wide">
+      <div class="row-between"><span class="cap">Dishes per diet</span><span class="cap">Confirmed · can be made · likely</span></div>
+      <div id="diet-bars" class="diet-bars"></div>
+      <p class="note mono">Allergens, halal, kosher and Jain are never guessed, so they have no likely count.</p>
+    </div>
+    <div class="card">
+      <div class="row-between"><span class="cap">Dishes confirmed / month</span><span id="growth-note" class="mono green small"></span></div>
+      <svg id="growth" viewBox="0 0 400 170" role="img" aria-label="Dishes confirmed each month"></svg>
+    </div>
+    <div class="card">
+      <span class="cap">Where places come from</span>
+      <div id="sources" class="kv"></div>
+    </div>
+    <div class="card">
+      <span class="cap">How dishes were confirmed</span>
+      <div id="evidence" class="kv"></div>
+    </div>
+  </section>
+
+  <section id="dataset" class="dataset">
+    <div class="row-between end">
+      <div><span class="cap">The open dataset</span><h2>Take it. Build on it.</h2></div>
+      <span class="mono small muted">Data CC BY 4.0 · code MIT</span>
+    </div>
+    <div class="grid3">
+      <div class="card hot">
+        <div class="row-between"><strong>Dietary evidence</strong><span class="badge cream-badge mono">OPENING FIRST</span></div>
+        <span class="mono small muted">Dishes per diet, with source and date</span>
+        <div class="actions">
+          <a class="pill" href="https://github.com/weouttie/project-safe-meal/tree/main/data">Download</a>
+          <a class="pill-outline" href="https://github.com/weouttie/project-safe-meal/blob/main/FORMAT.md">Format</a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row-between"><strong>Experiences</strong><span class="badge mono">NEXT</span></div>
+        <span class="mono small muted">Lookouts, trailheads, detours, hike levels</span>
+        <div class="actions"><a class="pill-outline" href="https://github.com/weouttie/project-safe-meal/blob/main/experiences.md">Read the plan</a></div>
+      </div>
+      <div class="card">
+        <div class="row-between"><strong>Places</strong><span class="badge mono">LATER</span></div>
+        <span class="mono small muted">Full place list, on a quarterly lag</span>
+        <div class="actions"><a class="pill-outline" href="https://github.com/weouttie/project-safe-meal#roadmap">Roadmap</a></div>
+      </div>
+    </div>
+    <div class="card">
+      <span class="cap">This page's numbers, as a file</span>
+      <p class="small muted">Everything on this page comes from one file, counted every night. <a id="stats-link" href="/data/stats.json">Open it</a> or read <a href="https://github.com/weouttie/safemeal-site/blob/main/docs/stats-format.md">its format</a>.</p>
+    </div>
+  </section>
+</main>
+
+<footer id="contribute" class="footer">
+  <div class="wrap footer-in">
+    <div class="row-between wrap-row">
+      <p class="footer-line">Every lit dot is someone's menu photo. <em>Add yours.</em></p>
+      <div class="actions">
+        <a class="pill big" data-contribute href="https://weouttie.com/contribute">Add data on WeOuttie</a>
+        <a class="pill-outline big" href="https://github.com/weouttie/project-safe-meal/issues/new/choose">Open a GitHub issue</a>
+      </div>
+    </div>
+    <div class="links">
+      <div><span class="cap">Contribute</span>
+        <a data-contribute href="https://weouttie.com/contribute">Add a menu</a>
+        <a href="https://github.com/weouttie/project-safe-meal/issues/new/choose">Fix or add a place</a>
+        <a href="https://github.com/weouttie/project-safe-meal/issues/new/choose">Add an experience</a>
+        <a href="https://github.com/weouttie/project-safe-meal/tree/main/vocab">Add a diet to the list</a>
+        <a href="https://github.com/weouttie/safemeal-site/blob/main/CONTRIBUTING.md">Improve this site</a>
+      </div>
+      <div><span class="cap">Project</span>
+        <a href="https://github.com/weouttie/project-safe-meal">Data repository</a>
+        <a href="https://github.com/weouttie/safemeal-site">Site repository</a>
+        <a href="https://github.com/weouttie/project-safe-meal/blob/main/CONTRIBUTING.md">How to contribute</a>
+        <a href="https://github.com/weouttie/project-safe-meal/blob/main/GOVERNANCE.md">Governance</a>
+        <a href="https://github.com/weouttie/project-safe-meal/blob/main/CHANGELOG.md">Changelog</a>
+      </div>
+      <div><span class="cap">Data</span>
+        <a href="https://github.com/weouttie/project-safe-meal/blob/main/FORMAT.md">Data format</a>
+        <a href="https://github.com/weouttie/project-safe-meal/blob/main/provenance.md">Provenance</a>
+        <a href="https://github.com/weouttie/project-safe-meal/blob/main/dietary.md">Dietary rules</a>
+        <a href="https://github.com/weouttie/project-safe-meal/blob/main/LICENSE-DATA">License: CC BY 4.0</a>
+      </div>
+      <div><span class="cap">Contact</span>
+        <a href="mailto:hello@weouttie.com">hello@weouttie.com</a>
+        <a href="https://github.com/weouttie/project-safe-meal/blob/main/corrections.md">Business owners: corrections</a>
+        <a href="https://github.com/weouttie">GitHub · weouttie</a>
+        <a href="https://www.instagram.com/weouttie.app">Instagram · @weouttie.app</a>
+        <a href="https://www.tiktok.com/@weouttie.app">TikTok · @weouttie.app</a>
+      </div>
+    </div>
+    <div class="fine">
+      <span>Nothing here is guaranteed. Facts and confirmation counts, never safety certifications. Always tell the restaurant about an allergy.</span>
+      <span class="mono" id="counted"></span>
+    </div>
+    <div class="wordmark" aria-hidden="true">Safe Meal</div>
+  </div>
+</footer>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

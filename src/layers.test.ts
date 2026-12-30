@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import { breakdown, cityValue, dietChoices, mapCells, mapCities, rankCities } from './layers'
+import type { DietInfo, Stats } from './stats'
+
+const diet = (id: string, guessable: boolean): DietInfo => ({ id, name: id, kind: 'x', icon: 'leaf', abbr: id, guessable, status: 'active' })
+
+const stats: Stats = {
+  version: 1,
+  sample: true,
+  generatedAt: '2026-12-30T00:00:00Z',
+  license: 'CC-BY-4.0',
+  minCityPlaces: 25,
+  totals: { places: 130, menus: 9, dishes: 300, fixes: 4, contributors: 5, added30: { places: 1, menus: 1, confirmed: 1, fixes: 1, contributors: 1 } },
+  evidence: { owner: 1, menu: 1, visitors: 1 },
+  sources: [],
+  diets: {
+    SATTVIC: { confirmed: 4, canBeMade: 9, likely: 2, places: 3 },
+    HALAL: { confirmed: 20, canBeMade: 0, likely: null, places: 2 },
+  },
+  cities: [
+    { id: 'a', name: 'Alpha', region: 'NY', lat: 40, lng: -74, places: 100, menus: 8, contributors: 4, added30: 2, diets: { SATTVIC: [4, 9, 2], HALAL: [20, 0, null] } },
+    { id: 'b', name: 'Beta', region: 'NJ', lat: 41, lng: -75, places: 20, menus: 1, contributors: null, added30: 0, diets: { SATTVIC: [9, 9, 9] } },
+    { id: 'c', name: 'Gamma', region: 'CT', lat: 42, lng: -73, places: 30, menus: 0, contributors: null, added30: 0, diets: {} },
+  ],
+  cells: { deg: 0.02, rows: [[40, -74, 50, 3, { SATTVIC: [1, 3, 0] }], [40.02, -74, 10, 0]] },
+  monthly: [],
+}
+
+describe('layers', () => {
+  it('counts dishes in all three groups for a diet layer', () => {
+    expect(cityValue(stats.cities[0], 'SATTVIC')).toBe(15)
+    expect(cityValue(stats.cities[0], 'HALAL')).toBe(20)
+    expect(cityValue(stats.cities[0], 'places')).toBe(100)
+  })
+
+  it('lights cells by the layer, with the confirmed share for diets', () => {
+    const cells = mapCells(stats, 'SATTVIC')
+    expect(cells[0]).toMatchObject({ value: 4, confirmedShare: 0.25 })
+    expect(cells[1]).toMatchObject({ value: 0 })
+    expect(mapCells(stats, 'places')[1]).toMatchObject({ value: 10, confirmedShare: null })
+  })
+
+  it('leaves out cities under the minimum, even with dishes', () => {
+    expect(mapCities(stats, 'SATTVIC', String).map((c) => c.id)).toEqual(['a', 'c'])
+    expect(rankCities(stats, 'SATTVIC').map((c) => c.id)).toEqual(['a'])
+  })
+
+  it('never shows a likely count for a diet that is never guessed', () => {
+    expect(breakdown([20, 0, 7], diet('HALAL', false))).toEqual({ confirmed: 20, canBeMade: 0, likely: null, total: 20 })
+    expect(breakdown([4, 9, 2], diet('SATTVIC', true))).toEqual({ confirmed: 4, canBeMade: 9, likely: 2, total: 15 })
+    expect(breakdown(undefined, diet('SATTVIC', true))).toEqual({ confirmed: 0, canBeMade: 0, likely: 0, total: 0 })
+  })
+
+  it('offers diets with data, most dishes first', () => {
+    const list = dietChoices(stats, [diet('SATTVIC', true), diet('HALAL', false), diet('KOSHER', false)])
+    expect(list.map((d) => d.id)).toEqual(['HALAL', 'SATTVIC'])
+  })
+})

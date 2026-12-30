@@ -1,0 +1,25 @@
+{
+  "name": "safemeal-site",
+  "private": true,
+  "version": "0.1.0",
+  "description": "safemeal.weouttie.com: the Project Safe Meal numbers site. Read-only; it shows the public nightly stats file.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "land-dots": "node scripts/build-land-dots.mjs",
+    "sample-stats": "node scripts/make-sample-stats.mjs"
+  },
+  "devDependencies": {
+    "d3-geo": "^3.1.1",
+    "topojson-client": "^3.1.0",
+    "typescript": "^5.6.3",
+    "us-atlas": "^3.0.1",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8"
+  }
+}
