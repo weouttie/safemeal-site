@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "land-dots": "node scripts/build-land-dots.mjs",
-    "sample-stats": "node scripts/make-sample-stats.mjs"
+    "sample-stats": "node scripts/make-sample-stats.mjs",
+    "outline": "node scripts/build-outline.mjs"
   },
   "devDependencies": {
     "d3-geo": "^3.1.1",
@@ -20,6 +21,7 @@
     "typescript": "^5.6.3",
     "us-atlas": "^3.0.1",
     "vite": "^6.0.7",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "world-atlas": "^2.0.2"
   }
 }

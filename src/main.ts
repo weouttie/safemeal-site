@@ -1,5 +1,6 @@
 import './styles.css'
-import { DETAIL_ZOOM, DotMap } from './map'
+import { DETAIL_ZOOM, DotMap, type Outline } from './map'
+import { usFrame } from './projection'
 import { BASE_LAYERS, breakdown, cellsFromRows, cityValue, dietChoices, dietsByCoverage, isDietLayer, mapCells, mapCities, rankCities, unit, type Layer } from './layers'
 import { contributeUrl } from './links'
 import { ago } from './time'
@@ -40,16 +41,18 @@ interface State {
 }
 
 async function load() {
-  const [statsRes, dotsRes, dietsRes] = await Promise.all([fetch(STATS_URL), fetch('/data/land-dots.json'), fetch('/data/diets.json')])
+  const [statsRes, dotsRes, dietsRes, outlineRes] = await Promise.all([fetch(STATS_URL), fetch('/data/land-dots.json'), fetch('/data/diets.json'), fetch('/data/outline.json')])
   if (!statsRes.ok) throw new Error(`stats ${statsRes.status}`)
   const stats: unknown = await statsRes.json()
   if (!isStats(stats)) throw new Error('The stats file is not in the expected format')
   const dots = expandLandDots((await dotsRes.json()) as { rows: number[][] })
   const diets = ((await dietsRes.json()) as { diets: DietInfo[] }).diets
-  return { stats, dots, diets }
+  // The outline only adds shape; the map still works without it.
+  const outline = outlineRes.ok ? ((await outlineRes.json().catch(() => undefined)) as Outline | undefined) : undefined
+  return { stats, dots, diets, outline }
 }
 
-function start(stats: Stats, landDots: Array<[number, number]>, diets: DietInfo[]) {
+function start(stats: Stats, landDots: Array<[number, number]>, diets: DietInfo[], outline?: Outline) {
   const dietById = new Map(diets.map((d) => [d.id, d]))
   const choices = dietChoices(stats, diets)
   const state: State = { layer: 'places', city: stats.cities[0]?.id ?? null }
@@ -110,6 +113,7 @@ function start(stats: Stats, landDots: Array<[number, number]>, diets: DietInfo[
   const map = new DotMap({
     canvas: $('map'),
     landDots,
+    outline,
     cellDeg: stats.cells.deg,
     onViewport: loadTiles,
     onSelect: (id) => setCity(id, true),
@@ -362,14 +366,14 @@ function start(stats: Stats, landDots: Array<[number, number]>, diets: DietInfo[
     el('span', {}, 'Visitors agree'), el('span', { class: 'mono' }, fmt(ev.visitors)),
   )
 
-  const cities = stats.cities.filter((c) => c.places >= stats.minCityPlaces)
-  map.fit(cities.map((c) => ({ lat: c.lat, lng: c.lng })))
+  // Open on all 50 states (Alaska and Hawaii in their insets).
+  map.fit(usFrame())
   map.select(state.city, false)
   refresh()
 }
 
 load()
-  .then(({ stats, dots, diets }) => start(stats, dots, diets))
+  .then(({ stats, dots, diets, outline }) => start(stats, dots, diets, outline))
   .catch((err: unknown) => {
     console.error(err)
     const box = document.querySelector('.map-box')
