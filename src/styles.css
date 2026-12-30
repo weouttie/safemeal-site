@@ -153,6 +153,7 @@ select { font: inherit; font-size: 14px; min-height: 44px; padding: 0 12px; bord
 .stack { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; grid-column: 1 / -1; }
 
 .dataset { display: flex; flex-direction: column; gap: 16px; margin-top: 32px; }
+.dataset[hidden] { display: none; }
 .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
 
 /* Footer */
@@ -172,3 +173,13 @@ select { font: inherit; font-size: 14px; min-height: 44px; padding: 0 12px; bord
 /* For restaurants */
 .perks { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
 .perks li { line-height: 1.5; }
+.leaders { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.leaders li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.leaders li:first-child { border-top: 0; }
+.leaders li.empty { display: block; }
+.leaders .place { color: var(--muted); font-size: 13px; }
+.leaders .body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.leaders .who { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-height: 28px; color: var(--text); text-decoration: none; }
+.leaders .who:hover .name { color: var(--cream); text-decoration: underline; }
+.leaders .name { font-weight: 700; }
+.leaders .score { color: var(--cream); font-size: 14px; }

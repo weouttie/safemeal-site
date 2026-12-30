@@ -2,7 +2,7 @@
 
 One JSON file with every number the site shows, written each night by WeOuttie's counting job. The TypeScript types are in [`src/stats.ts`](../src/stats.ts).
 
-**Only aggregates.** No person, account, contribution or single dish appears. Cities show only with at least `minCityPlaces` places, and a city's contributor count is `null` below 3 people.
+**Aggregates, plus a public contributor list.** No account id, email, place, single contribution or single dish appears. The one list of people is `leaders` (below): only people whose WeOuttie contributor profile is public, with the same handle, name, totals and neighbourhoods their public profile shows. Hiding the profile in the app takes them off it at the next nightly count. Cities show only with at least `minCityPlaces` places, and a city's contributor count is `null` below 3 people.
 
 **What is left out.** Places and facts that came from sources whose terms forbid republishing are not counted.
 
@@ -23,6 +23,7 @@ One JSON file with every number the site shows, written each night by WeOuttie's
 | `cells` | The map: `deg` is the cell size in degrees; each row is `[lat, lng, places, menus, diets?]` for the cell's south-west corner |
 | `detail` | Optional. Finer cells for zoomed-in maps: `{ deg, tileDeg, tiles }`. Each id in `tiles` (e.g. `"40_-74"`, the tile's south-west corner) is a file at `detail/<id>.json` next to `stats.json` |
 | `monthly` | `[{ month: "2026-01", confirmed, places, menus }]` |
+| `leaders` | Optional. Up to 25 contributors with public profiles, best first: `[{ handle, name, score, totals: { menus, fixes, photos, reviews }, areas }]`. `score` weighs a menu 20, a fix 10, a photo or rating 5. `name` is first name and last initial; `areas` is up to 3 neighbourhood names. Each has a page at `https://weouttie.com/c/<handle>` |
 
 ## detail/&lt;tile&gt;.json
 
