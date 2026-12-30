@@ -20,7 +20,8 @@ The site is **read-only**. It has no accounts, no sign-up, no keys, and no serve
 | File | What | Made by |
 |---|---|---|
 | [`stats.json`](https://d2noutd99sicw7.cloudfront.net/stats.json) | Every number on the page, counted each night. Aggregates only: no person, account or single contribution is in it. [Format](docs/stats-format.md). | WeOuttie's nightly job |
-| `public/data/land-dots.json` | The dim land dots | `npm run land-dots` (from [us-atlas](https://github.com/topojson/us-atlas), ISC, US Census Bureau boundaries) |
+| `public/data/land-dots.json` | The dim land dots, all 50 states | `npm run land-dots` (from [us-atlas](https://github.com/topojson/us-atlas), ISC, US Census Bureau boundaries) |
+| `public/data/outline.json` | US land, coasts and state lines, and the Canada and Mexico borders that fade out near the US | `npm run outline` (from us-atlas and [world-atlas](https://github.com/topojson/world-atlas), ISC, US Census Bureau and Natural Earth boundaries) |
 | `public/data/diets.json` | The diet list | Copied from the data repo's `vocab/diets.json` |
 
 Adding data happens on WeOuttie: the site's "Add data" buttons open `weouttie.com/contribute`, where you sign in, send a menu or a fix, get your contributor ID and see what happened to everything you sent. You can also [open a GitHub issue](https://github.com/weouttie/project-safe-meal/issues/new/choose) on the data repo.

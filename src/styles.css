@@ -82,7 +82,7 @@ main { display: flex; flex-direction: column; gap: 20px; }
 .hud-title { position: absolute; top: 28px; left: 32px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; max-width: 60%; }
 .layer-name { font-family: var(--serif); font-weight: 300; font-size: 34px; line-height: 1; }
 .map-add { position: absolute; top: 26px; right: 30px; min-height: 44px; }
-.zoom { position: absolute; left: 30px; bottom: 30px; display: flex; gap: 8px; align-items: center; }
+.zoom { position: absolute; right: 30px; bottom: 96px; flex-direction: row-reverse; display: flex; gap: 8px; align-items: center; }
 .zoom-buttons { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden; }
 .zoom-buttons button { width: 44px; height: 44px; border: 0; border-bottom: 1px solid var(--line-2); background: transparent; color: var(--text); font: 500 20px var(--sans); cursor: pointer; }
 .zoom-buttons button:last-child { border-bottom: 0; font-size: 17px; }
@@ -100,7 +100,7 @@ main { display: flex; flex-direction: column; gap: 20px; }
   .layer-name { font-size: 24px; }
   .map-add { top: auto; bottom: 18px; right: 18px; }
   .hud-right { display: none; }
-  .zoom { left: 18px; bottom: 18px; }
+  .zoom { right: 18px; bottom: 84px; }
 }
 
 .side { flex: 1 1 300px; display: flex; flex-direction: column; gap: 16px; }

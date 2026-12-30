@@ -1,7 +1,7 @@
 // The dot map: a canvas you can zoom (wheel, pinch, buttons, keys) and drag.
 // Dim dots are land; lit dots are map cells with data, brighter with more.
 // It draws only aggregates from the stats file.
-import { project, unproject, type Point } from './projection'
+import { INSETS, insetRect, project, projectRaw, unproject, viewBounds, type Point } from './projection'
 import { tileId } from './stats'
 
 export interface MapCell {
@@ -22,9 +22,18 @@ export interface MapCity {
   label: string
 }
 
+export interface Outline {
+  us: number[][]
+  states: number[][]
+  /** [lat, lng, fade 1..9, ...] runs */
+  neighbors: number[][]
+}
+
 export interface MapOptions {
   canvas: HTMLCanvasElement
   landDots: Array<[number, number]>
+  /** public/data/outline.json: US rings, state lines, and fading Canada/Mexico runs. */
+  outline?: Outline
   cellDeg: number
   onSelect: (cityId: string) => void
   onHover: (info: { lat: number; lng: number; cell: MapCell | null; x: number; y: number } | null) => void
@@ -34,7 +43,10 @@ export interface MapOptions {
 }
 
 const INK = '#070A1F'
-const LAND = '#1F275C'
+const LAND = '#28316E'
+const LAND_FILL = '#121948'
+const COAST = '#5560B0'
+const STATE_LINE = '#2A336F'
 const GRID = '#121842'
 const CREAM = '#FDE19D'
 const GOLD = '#B89550'
@@ -51,6 +63,10 @@ type Drawn = MapCell & Point & { tile: string }
 export class DotMap {
   private ctx: CanvasRenderingContext2D
   private land: Point[]
+  // Outline paths in world units, drawn with one transform per paint.
+  private usPath: Path2D | null = null
+  private statePath: Path2D | null = null
+  private neighborPaths: Path2D[] = []
   private cells: Drawn[] = []
   private detailCells: Drawn[] = []
   private detailDeg = 0
@@ -80,9 +96,83 @@ export class DotMap {
     if (!ctx) throw new Error('Canvas is not available')
     this.ctx = ctx
     this.land = opts.landDots.map(([lat, lng]) => project(lat, lng))
+    if (opts.outline) this.buildOutline(opts.outline)
     this.bind()
     new ResizeObserver(() => this.resize()).observe(opts.canvas)
     this.resize()
+  }
+
+  private buildOutline(o: Outline) {
+    const line = (path: Path2D, pts: number[], close: boolean, proj: (lat: number, lng: number) => Point) => {
+      for (let i = 0; i + 1 < pts.length; i += 2) {
+        const p = proj(pts[i], pts[i + 1])
+        if (i === 0) path.moveTo(p.x, p.y)
+        else path.lineTo(p.x, p.y)
+      }
+      if (close) path.closePath()
+    }
+    this.usPath = new Path2D()
+    for (const r of o.us) line(this.usPath, r, true, project)
+    this.statePath = new Path2D()
+    for (const l of o.states) line(this.statePath, l, false, project)
+    // Canada and Mexico use the plain projection (no insets): one path per fade step.
+    this.neighborPaths = Array.from({ length: 10 }, () => new Path2D())
+    for (const run of o.neighbors) {
+      for (let i = 0; i + 5 < run.length; i += 3) {
+        const a = projectRaw(run[i], run[i + 1]), b = projectRaw(run[i + 3], run[i + 4])
+        const path = this.neighborPaths[Math.min(run[i + 2], run[i + 5])]
+        path.moveTo(a.x, a.y)
+        path.lineTo(b.x, b.y)
+      }
+    }
+  }
+
+  /** Land fill, coasts, state lines, the fading neighbors and the inset frames. */
+  private paintOutline(s: number) {
+    const { ctx, width: w, height: h, dpr } = this
+    ctx.save()
+    ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (w / 2 - this.cx * s), dpr * (h / 2 - this.cy * s))
+    ctx.lineJoin = 'round'
+    ctx.strokeStyle = COAST
+    ctx.lineWidth = 1 / s
+    for (let a = 1; a < this.neighborPaths.length; a++) {
+      ctx.globalAlpha = (a / 9) * 0.9
+      ctx.stroke(this.neighborPaths[a])
+    }
+    ctx.globalAlpha = 1
+    if (this.usPath) {
+      ctx.fillStyle = LAND_FILL
+      ctx.fill(this.usPath, 'evenodd')
+    }
+    if (this.statePath) {
+      ctx.strokeStyle = STATE_LINE
+      ctx.lineWidth = 1 / s
+      ctx.stroke(this.statePath)
+    }
+    if (this.usPath) {
+      ctx.strokeStyle = COAST
+      ctx.lineWidth = 1.3 / s
+      ctx.stroke(this.usPath)
+    }
+    ctx.restore()
+
+    // A thin frame and a name show that Alaska and Hawaii were moved.
+    ctx.save()
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.strokeStyle = STATE_LINE
+    ctx.setLineDash([3, 4])
+    ctx.lineWidth = 1
+    ctx.font = '10px "JetBrains Mono", ui-monospace, monospace'
+    ctx.fillStyle = '#6F74A8'
+    for (const i of INSETS) {
+      const r = insetRect(i)
+      const pad = 0.5
+      const a = this.toScreen({ x: r.x0 - pad, y: r.y0 - pad }), b = this.toScreen({ x: r.x1 + pad, y: r.y1 + pad })
+      if (b.x < 0 || b.y < 0 || a.x > w || a.y > h) continue
+      ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y)
+      ctx.fillText(i.name.toUpperCase(), a.x + 6, a.y + 14)
+    }
+    ctx.restore()
   }
 
   setData(cells: MapCell[], cities: MapCity[]) {
@@ -111,7 +201,7 @@ export class DotMap {
     const p = points.map((q) => project(q.lat, q.lng))
     const xs = p.map((q) => q.x), ys = p.map((q) => q.y)
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys)
-    const spanX = Math.max(0.5, maxX - minX) * 1.35, spanY = Math.max(0.5, maxY - minY) * 1.35
+    const spanX = Math.max(0.5, maxX - minX) * 1.15, spanY = Math.max(0.5, maxY - minY) * 1.25
     const zoom = Math.min(this.width / (spanX * this.base), this.height / (spanY * this.base))
     const c = unproject((minX + maxX) / 2, (minY + maxY) / 2)
     this.home = { lat: c.lat, lng: c.lng, zoom: clamp(zoom, MIN_ZOOM, MAX_ZOOM) }
@@ -339,6 +429,8 @@ export class DotMap {
     }
     ctx.stroke()
 
+    this.paintOutline(s)
+
     // Land dots stay a few px wide at any zoom so the map reads as dots.
     const landR = clamp(0.035 * s, 0.8, 2.6)
     ctx.fillStyle = LAND
@@ -395,8 +487,7 @@ export class DotMap {
     }
 
     if (this.opts.onViewport) {
-      const nw = unproject(tl.x, tl.y), se = unproject(br.x, br.y)
-      this.opts.onViewport({ zoom: this.zoom, south: Math.min(nw.lat, se.lat), north: Math.max(nw.lat, se.lat), west: Math.min(nw.lng, se.lng), east: Math.max(nw.lng, se.lng) })
+      for (const b of viewBounds(tl.x, tl.y, br.x, br.y)) this.opts.onViewport({ zoom: this.zoom, ...b })
     }
   }
 
