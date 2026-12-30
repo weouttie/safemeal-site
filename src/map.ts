@@ -2,6 +2,7 @@
 // Dim dots are land; lit dots are map cells with data, brighter with more.
 // It draws only aggregates from the stats file.
 import { project, unproject, type Point } from './projection'
+import { tileId } from './stats'
 
 export interface MapCell {
   lat: number
@@ -28,6 +29,8 @@ export interface MapOptions {
   onSelect: (cityId: string) => void
   onHover: (info: { lat: number; lng: number; cell: MapCell | null; x: number; y: number } | null) => void
   onView: (zoom: number) => void
+  /** After each paint: the zoom and the lat/lng box in view (used to load detail tiles). */
+  onViewport?: (v: { zoom: number; south: number; west: number; north: number; east: number }) => void
 }
 
 const INK = '#070A1F'
@@ -39,12 +42,20 @@ const BLUE = '#46509A'
 const TEXT = '#F4F1E8'
 
 const MIN_ZOOM = 1
-const MAX_ZOOM = 60
+const MAX_ZOOM = 200
+/** From this zoom, loaded detail tiles replace the main cells in their area. */
+export const DETAIL_ZOOM = 40
+
+type Drawn = MapCell & Point & { tile: string }
 
 export class DotMap {
   private ctx: CanvasRenderingContext2D
   private land: Point[]
-  private cells: Array<MapCell & Point> = []
+  private cells: Drawn[] = []
+  private detailCells: Drawn[] = []
+  private detailDeg = 0
+  private detailTiles = new Set<string>()
+  private detailMax = 1
   private cities: Array<MapCity & Point> = []
   private selected: string | null = null
   private maxValue = 1
@@ -75,12 +86,23 @@ export class DotMap {
   }
 
   setData(cells: MapCell[], cities: MapCity[]) {
-    this.cells = cells.filter((c) => c.value > 0).map((c) => ({ ...c, ...project(c.lat + this.opts.cellDeg / 2, c.lng + this.opts.cellDeg / 2) }))
+    this.cells = placeCells(cells, this.opts.cellDeg)
     this.cities = cities.map((c) => ({ ...c, ...project(c.lat, c.lng) }))
-    // Brightness scale: the 98th percentile, so one huge cell doesn't dim the rest.
-    const sorted = this.cells.map((c) => c.value).sort((a, b) => a - b)
-    this.maxValue = Math.max(1, sorted[Math.floor(sorted.length * 0.98)] ?? 1)
+    this.maxValue = brightnessScale(this.cells)
     this.draw()
+  }
+
+  /** Finer cells for the tiles loaded so far; shown from DETAIL_ZOOM in place of the main cells there. */
+  setDetail(cells: MapCell[], deg: number, tiles: Set<string>) {
+    this.detailCells = placeCells(cells, deg)
+    this.detailDeg = deg
+    this.detailTiles = tiles
+    this.detailMax = brightnessScale(this.detailCells)
+    this.draw()
+  }
+
+  private get showDetail() {
+    return this.zoom >= DETAIL_ZOOM && this.detailTiles.size > 0
   }
 
   /** Frames the given points (or keeps the current view when there are none). */
@@ -278,9 +300,10 @@ export class DotMap {
   private cellAt(x: number, y: number): MapCell | null {
     const w = this.toWorld(x, y)
     const ll = unproject(w.x, w.y)
-    const d = this.opts.cellDeg
+    const detail = this.showDetail && this.detailTiles.has(tileId(ll.lat, ll.lng))
+    const d = detail ? this.detailDeg : this.opts.cellDeg
     const lat = Math.floor(ll.lat / d) * d, lng = Math.floor(ll.lng / d) * d
-    return this.cells.find((c) => Math.abs(c.lat - lat) < d / 4 && Math.abs(c.lng - lng) < d / 4) ?? null
+    return (detail ? this.detailCells : this.cells).find((c) => Math.abs(c.lat - lat) < d / 4 && Math.abs(c.lng - lng) < d / 4) ?? null
   }
 
   private draw() {
@@ -328,32 +351,13 @@ export class DotMap {
     }
     ctx.fill()
 
-    // Data cells: glow first (additive), then the dot.
-    const cellR = clamp(this.opts.cellDeg * s * 0.42, 1.6, 14)
-    ctx.globalCompositeOperation = 'lighter'
-    for (const c of this.cells) {
-      const x = (c.x - this.cx) * s + w / 2, y = (c.y - this.cy) * s + h / 2
-      if (x < -30 || y < -30 || x > w + 30 || y > h + 30) continue
-      const k = Math.min(1, Math.sqrt(c.value / this.maxValue))
-      if (k < 0.35) continue
-      ctx.globalAlpha = 0.16 * k
-      ctx.fillStyle = CREAM
-      ctx.beginPath()
-      ctx.arc(x, y, cellR * (2 + 3 * k), 0, Math.PI * 2)
-      ctx.fill()
+    // Data cells. Zoomed in, the detail tiles in view replace the main cells over their area.
+    if (this.showDetail) {
+      this.paintCells(this.cells.filter((c) => !this.detailTiles.has(c.tile)), this.opts.cellDeg, this.maxValue, s)
+      this.paintCells(this.detailCells, this.detailDeg, this.detailMax, s)
+    } else {
+      this.paintCells(this.cells, this.opts.cellDeg, this.maxValue, s)
     }
-    ctx.globalCompositeOperation = 'source-over'
-    for (const c of this.cells) {
-      const x = (c.x - this.cx) * s + w / 2, y = (c.y - this.cy) * s + h / 2
-      if (x < -10 || y < -10 || x > w + 10 || y > h + 10) continue
-      const k = Math.min(1, Math.sqrt(c.value / this.maxValue))
-      ctx.globalAlpha = 0.45 + 0.55 * k
-      ctx.fillStyle = c.confirmedShare === null ? (k > 0.66 ? CREAM : k > 0.33 ? GOLD : BLUE) : mix(BLUE, CREAM, c.confirmedShare)
-      ctx.beginPath()
-      ctx.arc(x, y, cellR * (0.55 + 0.6 * k), 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.globalAlpha = 1
 
     // Cities: no marker of their own (the data dots show where they are); labels for the biggest, or all once zoomed in.
     const ranked = [...this.cities].sort((a, b) => b.value - a.value)
@@ -389,7 +393,59 @@ export class DotMap {
         ctx.fillText(c.label, lx, p.y + 14)
       }
     }
+
+    if (this.opts.onViewport) {
+      const nw = unproject(tl.x, tl.y), se = unproject(br.x, br.y)
+      this.opts.onViewport({ zoom: this.zoom, south: Math.min(nw.lat, se.lat), north: Math.max(nw.lat, se.lat), west: Math.min(nw.lng, se.lng), east: Math.max(nw.lng, se.lng) })
+    }
   }
+
+  /** Glow first (additive), then the dot; brighter and bigger with more. */
+  private paintCells(cells: Drawn[], deg: number, max: number, s: number) {
+    const { ctx, width: w, height: h } = this
+    // Dots keep a gap between them at any zoom; the glow fades once dots are far
+    // enough apart to read on their own, so zooming in never turns into a haze.
+    const spacing = deg * s
+    const cellR = clamp(spacing * 0.42, 1.6, Math.max(1.6, spacing * 0.3))
+    const glow = clamp(1 - (spacing - 4) / 6, 0, 1)
+    ctx.globalCompositeOperation = 'lighter'
+    for (const c of glow > 0 ? cells : []) {
+      const x = (c.x - this.cx) * s + w / 2, y = (c.y - this.cy) * s + h / 2
+      if (x < -30 || y < -30 || x > w + 30 || y > h + 30) continue
+      const k = Math.min(1, Math.sqrt(c.value / max))
+      if (k < 0.35) continue
+      ctx.globalAlpha = 0.16 * k * glow
+      ctx.fillStyle = CREAM
+      ctx.beginPath()
+      ctx.arc(x, y, cellR * (2 + 3 * k), 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalCompositeOperation = 'source-over'
+    for (const c of cells) {
+      const x = (c.x - this.cx) * s + w / 2, y = (c.y - this.cy) * s + h / 2
+      if (x < -10 || y < -10 || x > w + 10 || y > h + 10) continue
+      const k = Math.min(1, Math.sqrt(c.value / max))
+      ctx.globalAlpha = 0.45 + 0.55 * k
+      ctx.fillStyle = c.confirmedShare === null ? (k > 0.66 ? CREAM : k > 0.33 ? GOLD : BLUE) : mix(BLUE, CREAM, c.confirmedShare)
+      ctx.beginPath()
+      ctx.arc(x, y, cellR * (0.55 + 0.6 * k), 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+  }
+}
+
+/** Cells with a value, placed at their centre and tagged with their tile. */
+function placeCells(cells: MapCell[], deg: number): Drawn[] {
+  return cells
+    .filter((c) => c.value > 0)
+    .map((c) => ({ ...c, ...project(c.lat + deg / 2, c.lng + deg / 2), tile: tileId(c.lat + deg / 2, c.lng + deg / 2) }))
+}
+
+/** Brightness scale: the 98th percentile, so one huge cell doesn't dim the rest. */
+function brightnessScale(cells: MapCell[]): number {
+  const sorted = cells.map((c) => c.value).sort((a, b) => a - b)
+  return Math.max(1, sorted[Math.floor(sorted.length * 0.98)] ?? 1)
 }
 
 // Labels sit just right of the city's point.

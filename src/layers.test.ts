@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { breakdown, cityValue, dietChoices, mapCells, mapCities, rankCities } from './layers'
-import type { DietInfo, Stats } from './stats'
+import { breakdown, cellsFromRows, cityValue, dietChoices, mapCells, mapCities, rankCities } from './layers'
+import { isDetailTile, tileId, type DietInfo, type Stats } from './stats'
 
 const diet = (id: string, guessable: boolean): DietInfo => ({ id, name: id, kind: 'x', icon: 'leaf', abbr: id, guessable, status: 'active' })
 
@@ -54,5 +54,26 @@ describe('layers', () => {
   it('offers diets with data, most dishes first', () => {
     const list = dietChoices(stats, [diet('SATTVIC', true), diet('HALAL', false), diet('KOSHER', false)])
     expect(list.map((d) => d.id)).toEqual(['HALAL', 'SATTVIC'])
+  })
+})
+
+describe('detail tiles', () => {
+  it('names the 1-degree tile by its south-west corner, west of Greenwich too', () => {
+    expect(tileId(40.7128, -74.006)).toBe('40_-75')
+    expect(tileId(40.999, -73.001)).toBe('40_-74')
+    expect(tileId(42.0, -71.0)).toBe('42_-71')
+  })
+  it('lights tile rows the same way as the main cells', () => {
+    const rows: Stats['cells']['rows'] = [[40.716, -74.004, 3, 1, { VEGAN: [1, 1, 2] }], [40.72, -74.004, 2, 0]]
+    expect(cellsFromRows(rows, 'VEGAN')).toEqual([
+      { lat: 40.716, lng: -74.004, value: 4, confirmedShare: 0.25 },
+      { lat: 40.72, lng: -74.004, value: 0, confirmedShare: 0 },
+    ])
+    expect(cellsFromRows(rows, 'places').map((c) => c.value)).toEqual([3, 2])
+  })
+  it('rejects a tile file in the wrong shape', () => {
+    expect(isDetailTile({ version: 1, deg: 0.004, tile: '40_-75', rows: [] })).toBe(true)
+    expect(isDetailTile({ version: 2, deg: 0.004, tile: '40_-75', rows: [] })).toBe(false)
+    expect(isDetailTile(null)).toBe(false)
   })
 })

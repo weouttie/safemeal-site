@@ -52,8 +52,30 @@ export interface Stats {
   diets: Record<string, DietTotal>
   cities: City[]
   cells: { deg: number; rows: Cell[] }
+  /** Finer cells for zoomed-in maps, one file per 1-degree tile at detail/<tile>.json next to stats.json. Optional. */
+  detail?: { deg: number; tileDeg: number; tiles: string[] }
   monthly: Array<{ month: string; confirmed: number; places: number; menus: number }>
 }
+
+/** detail/<tile>.json: the same cell rows as stats.json, on a finer grid, for one tile. */
+export interface DetailTile {
+  version: 1
+  generatedAt: string
+  license: string
+  deg: number
+  tileDeg: number
+  /** "<south lat>_<west lng>", e.g. "40_-74". */
+  tile: string
+  rows: Cell[]
+}
+
+export function isDetailTile(x: unknown): x is DetailTile {
+  const t = x as DetailTile
+  return !!t && t.version === 1 && typeof t.deg === 'number' && typeof t.tile === 'string' && Array.isArray(t.rows)
+}
+
+/** The 1-degree tile id that holds a point. */
+export const tileId = (lat: number, lng: number) => `${Math.floor(lat)}_${Math.floor(lng)}`
 
 export interface DietInfo {
   id: string

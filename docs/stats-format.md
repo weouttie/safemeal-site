@@ -21,7 +21,23 @@ One JSON file with every number the site shows, written each night by WeOuttie's
 | `diets` | Per diet id: `{ confirmed, canBeMade, likely, places }`. `likely` is `null` for diets that are never guessed |
 | `cities` | `[{ id, name, region, lat, lng, places, menus, contributors, added30, diets }]`, where `diets[id]` is `[confirmed, canBeMade, likely]` |
 | `cells` | The map: `deg` is the cell size in degrees; each row is `[lat, lng, places, menus, diets?]` for the cell's south-west corner |
+| `detail` | Optional. Finer cells for zoomed-in maps: `{ deg, tileDeg, tiles }`. Each id in `tiles` (e.g. `"40_-74"`, the tile's south-west corner) is a file at `detail/<id>.json` next to `stats.json` |
 | `monthly` | `[{ month: "2026-01", confirmed, places, menus }]` |
+
+## detail/&lt;tile&gt;.json
+
+One file per 1-degree tile, written by the same nightly job before `stats.json`, so every tile `stats.json` lists exists.
+
+| Field | Meaning |
+|---|---|
+| `version` | `1` |
+| `generatedAt`, `license` | As in `stats.json` |
+| `deg` | Cell size in degrees (`0.004`, about 450 m north-south) |
+| `tileDeg` | Tile size in degrees (`1`) |
+| `tile` | This tile's id |
+| `rows` | Cells in the same shape as `cells.rows`: `[lat, lng, places, menus, diets?]`. A cell belongs to the tile that holds its centre |
+
+The site loads only the tiles in view, once zoomed in past 24×, and shows them in place of the main cells from 40×.
 
 ## Dish groups
 

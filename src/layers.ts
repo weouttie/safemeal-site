@@ -1,6 +1,6 @@
 // Turns the stats file into what the map and the side panel draw for one layer.
 // Pure functions, tested in layers.test.ts.
-import { dishTotal, type City, type DietInfo, type DishCounts, type Stats } from './stats'
+import { dishTotal, type Cell, type City, type DietInfo, type DishCounts, type Stats } from './stats'
 import type { MapCell, MapCity } from './map'
 
 /** 'places', 'menus', or a diet id such as 'SATTVIC'. */
@@ -11,7 +11,12 @@ export const BASE_LAYERS = ['places', 'menus'] as const
 export const isDietLayer = (layer: Layer) => !(BASE_LAYERS as readonly string[]).includes(layer)
 
 export function mapCells(stats: Stats, layer: Layer): MapCell[] {
-  return stats.cells.rows.map(([lat, lng, places, menus, diets]) => {
+  return cellsFromRows(stats.cells.rows, layer)
+}
+
+/** Cell rows (from stats.json or a detail tile) as map cells for one layer. */
+export function cellsFromRows(rows: Cell[], layer: Layer): MapCell[] {
+  return rows.map(([lat, lng, places, menus, diets]) => {
     if (layer === 'places') return { lat, lng, value: places, confirmedShare: null }
     if (layer === 'menus') return { lat, lng, value: menus, confirmedShare: null }
     const d = diets?.[layer]
