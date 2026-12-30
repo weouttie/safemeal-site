@@ -72,7 +72,12 @@
         <div class="layers" id="layers" role="group" aria-label="Map layer: places or menus"></div>
       </div>
       <div class="card">
-        <div class="row-between"><span class="cap">Diets</span><span class="cap">Places</span></div>
+        <div class="row-between"><span class="cap">Diets</span><span class="cap places-head">Places <button type="button" class="info-btn" id="places-info-btn" aria-expanded="false" aria-controls="places-info" aria-label="What the places number means">i</button></span></div>
+        <div class="info-note small" id="places-info" hidden>
+          <p><strong>Places with at least one dish</strong> for that diet. One halal dish on a 40-dish menu counts the same as a fully halal restaurant.</p>
+          <p>A dish counts when the menu marks it, the owner marks it, diners confirm it, or it can be made that way on request. Vegetarian, vegan and Sattvic also include best guesses from the dish itself. Halal, kosher and allergies are never guessed.</p>
+          <p>This isn't a count of certified halal or kosher restaurants, and it's never a safety guarantee. Always tell the restaurant about an allergy.</p>
+        </div>
         <div class="layers diet-list" id="diet-list" role="group" aria-label="Map layer: a diet, most covered first"></div>
       </div>
       <div class="card grow">

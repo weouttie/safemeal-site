@@ -375,3 +375,12 @@ load()
     const box = document.querySelector('.map-box')
     box?.replaceChildren(el('div', { class: 'error' }, 'The numbers could not be loaded. Try again in a minute.'))
   })
+
+// The (i) next to "Places" in the Diets card: says what the number counts.
+const infoBtn = $('places-info-btn')
+const infoNote = $('places-info')
+infoBtn.addEventListener('click', () => {
+  const open = infoBtn.getAttribute('aria-expanded') !== 'true'
+  infoBtn.setAttribute('aria-expanded', String(open))
+  infoNote.hidden = !open
+})
