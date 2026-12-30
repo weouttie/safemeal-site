@@ -2,6 +2,7 @@ import './styles.css'
 import { DETAIL_ZOOM, DotMap } from './map'
 import { BASE_LAYERS, breakdown, cellsFromRows, cityValue, dietChoices, isDietLayer, mapCells, mapCities, rankCities, unit, type Layer } from './layers'
 import { contributeUrl } from './links'
+import { ago } from './time'
 import { isDetailTile, isStats, type Cell, type DietInfo, type Stats } from './stats'
 
 // Where the numbers come from: the nightly file on WeOuttie's data CDN in a
@@ -59,7 +60,9 @@ function start(stats: Stats, landDots: Array<[number, number]>, diets: DietInfo[
   if (wantCity && stats.cities.some((c) => c.id === wantCity)) state.city = wantCity
 
   $('sample-banner').hidden = !stats.sample
-  $('counted').textContent = `Counted ${new Date(stats.generatedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })} · stewarded by WeOuttie`
+  const counted = new Date(stats.generatedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
+  $('counted').textContent = `Counted ${counted} · stewarded by WeOuttie`
+  $('map-updated').textContent = `Last updated ${counted} (${ago(stats.generatedAt)}) · refreshed every night`
   ;($('stats-link') as HTMLAnchorElement).href = STATS_URL
 
   const layerName = (l: Layer) => (l === 'places' ? 'Places' : l === 'menus' ? 'Menus' : dietById.get(l)?.name ?? l)
