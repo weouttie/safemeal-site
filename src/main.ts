@@ -163,7 +163,8 @@ function start(stats: Stats, landDots: Array<[number, number]>, diets: DietInfo[
           attrs['aria-label'] = `${info.name}: no places yet`
         }
         const b = el('button', attrs, el('span', {}, info.name), el('span', { class: 'mono small' }, places ? fmt(places) : 'none yet'))
-        if (places > 0) b.addEventListener('click', () => setLayer(info.id))
+        // Choosing the selected diet again turns it off and shows all places.
+        if (places > 0) b.addEventListener('click', () => setLayer(state.layer === info.id ? 'places' : info.id))
         return b
       }),
     )
@@ -380,11 +381,21 @@ load()
     box?.replaceChildren(el('div', { class: 'error' }, 'The numbers could not be loaded. Try again in a minute.'))
   })
 
-// The (i) next to "Places" in the Diets card: says what the number counts.
+// The (i) next to "Places" in the Diets card: a pop-up saying what the number counts.
+// Hover shows it; a click (or Enter) pins it open until a click elsewhere or Escape.
+const infoWrap = $('places-info-wrap')
 const infoBtn = $('places-info-btn')
-const infoNote = $('places-info')
-infoBtn.addEventListener('click', () => {
-  const open = infoBtn.getAttribute('aria-expanded') !== 'true'
+function setInfo(open: boolean) {
+  infoWrap.classList.toggle('open', open)
   infoBtn.setAttribute('aria-expanded', String(open))
-  infoNote.hidden = !open
+}
+infoBtn.addEventListener('click', (e) => {
+  e.stopPropagation()
+  setInfo(!infoWrap.classList.contains('open'))
+})
+document.addEventListener('click', (e) => {
+  if (!infoWrap.contains(e.target as Node)) setInfo(false)
+})
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') setInfo(false)
 })

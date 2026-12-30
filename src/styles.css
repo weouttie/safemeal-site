@@ -180,7 +180,12 @@ select { font: inherit; font-size: 14px; min-height: 44px; padding: 0 12px; bord
 .info-btn { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--muted); background: none; color: var(--muted); font: 600 11px/1 var(--mono); letter-spacing: 0; text-transform: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; position: relative; }
 .info-btn::after { content: ""; position: absolute; inset: -13px; }
 .info-btn:hover, .info-btn[aria-expanded="true"] { border-color: var(--cream); color: var(--cream); }
-.info-note { margin: 10px 0 4px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; color: var(--muted); line-height: 1.5; }
-.info-note p { margin: 0 0 8px; }
-.info-note p:last-child { margin: 0; }
-.info-note strong { color: var(--text); }
+.info-wrap { position: relative; display: inline-flex; }
+/* Floats over the list: opens on hover, or pinned open by a click or Enter. */
+.info-pop { display: none; position: absolute; top: calc(100% + 10px); right: -8px; width: min(300px, 80vw); z-index: 30; padding: 12px 14px; background: #0E1338; border: 1px solid var(--line-2); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .45); color: var(--muted); font-family: var(--sans); font-size: 13px; line-height: 1.5; letter-spacing: 0; text-transform: none; text-align: left; }
+.info-wrap:hover .info-pop, .info-wrap.open .info-pop { display: block; }
+/* A hover preview never blocks the diet list under it; only a pinned one takes clicks. */
+.info-wrap:not(.open) .info-pop { pointer-events: none; }
+.info-pop p { margin: 0 0 8px; }
+.info-pop p:last-child { margin: 0; }
+.info-pop strong { color: var(--text); }
