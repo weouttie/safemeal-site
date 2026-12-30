@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { breakdown, cellsFromRows, cityValue, dietChoices, mapCells, mapCities, rankCities } from './layers'
+import { breakdown, cellsFromRows, cityValue, dietChoices, dietsByCoverage, mapCells, mapCities, rankCities } from './layers'
 import { isDetailTile, tileId, type DietInfo, type Stats } from './stats'
 
 const diet = (id: string, guessable: boolean): DietInfo => ({ id, name: id, kind: 'x', icon: 'leaf', abbr: id, guessable, status: 'active' })
@@ -75,5 +75,13 @@ describe('detail tiles', () => {
     expect(isDetailTile({ version: 1, deg: 0.004, tile: '40_-75', rows: [] })).toBe(true)
     expect(isDetailTile({ version: 2, deg: 0.004, tile: '40_-75', rows: [] })).toBe(false)
     expect(isDetailTile(null)).toBe(false)
+  })
+})
+
+describe('dietsByCoverage', () => {
+  it('lists every active and proposed diet, most places first, empty ones last by name', () => {
+    const s = { diets: { VEGAN: { confirmed: 1, canBeMade: 0, likely: 0, places: 40 }, HALAL: { confirmed: 2, canBeMade: 0, likely: null, places: 90 } } } as unknown as Stats
+    const list = [diet('VEGAN', true), diet('HALAL', false), diet('KOSHER', false), { ...diet('ITAL', false), status: 'proposed' }, { ...diet('OLD', true), status: 'retired' }]
+    expect(dietsByCoverage(s, list).map((r) => [r.info.id, r.places])).toEqual([['HALAL', 90], ['VEGAN', 40], ['ITAL', 0], ['KOSHER', 0]])
   })
 })

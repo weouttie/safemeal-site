@@ -1,6 +1,6 @@
 import './styles.css'
 import { DETAIL_ZOOM, DotMap } from './map'
-import { BASE_LAYERS, breakdown, cellsFromRows, cityValue, dietChoices, isDietLayer, mapCells, mapCities, rankCities, unit, type Layer } from './layers'
+import { BASE_LAYERS, breakdown, cellsFromRows, cityValue, dietChoices, dietsByCoverage, isDietLayer, mapCells, mapCities, rankCities, unit, type Layer } from './layers'
 import { contributeUrl } from './links'
 import { ago } from './time'
 import { isDetailTile, isStats, type Cell, type DietInfo, type Stats } from './stats'
@@ -139,21 +139,35 @@ function start(stats: Stats, landDots: Array<[number, number]>, diets: DietInfo[
 
   // Layer buttons and the diet list.
   const layerBox = $('layers')
-  const select = $('diet-select') as HTMLSelectElement
-  for (const d of choices) select.append(el('option', { value: d.id }, d.name))
-  select.addEventListener('change', () => setLayer(select.value || 'places'))
+  const dietBox = $('diet-list')
+  const dietRows = dietsByCoverage(stats, diets)
 
   function renderLayers() {
-    const quick = [...BASE_LAYERS, ...choices.slice(0, 4).map((d) => d.id)]
-    if (isDietLayer(state.layer) && !quick.includes(state.layer)) quick.push(state.layer)
     layerBox.replaceChildren(
-      ...quick.map((l) => {
+      ...BASE_LAYERS.map((l) => {
         const b = el('button', { type: 'button', class: 'layer-btn', 'aria-pressed': String(l === state.layer) }, el('span', {}, layerName(l)), el('span', { class: 'mono small' }, layerTotal(l).split(' ')[0]))
         b.addEventListener('click', () => setLayer(l))
         return b
       }),
     )
-    select.value = isDietLayer(state.layer) ? state.layer : ''
+    dietBox.replaceChildren(
+      ...dietRows.map(({ info, places }) => {
+        const on = info.id === state.layer
+        const attrs: Record<string, string> = { type: 'button', class: 'layer-btn', 'aria-pressed': String(on) }
+        if (places === 0) {
+          attrs.disabled = ''
+          attrs['aria-label'] = `${info.name}: no places yet`
+        }
+        const b = el('button', attrs, el('span', {}, info.name), el('span', { class: 'mono small' }, places ? fmt(places) : 'none yet'))
+        if (places > 0) b.addEventListener('click', () => setLayer(info.id))
+        return b
+      }),
+    )
+    // Keep the chosen diet in view inside the list, without scrolling the page.
+    const sel = dietBox.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (sel && (sel.offsetTop < dietBox.scrollTop || sel.offsetTop + sel.offsetHeight > dietBox.scrollTop + dietBox.clientHeight)) {
+      dietBox.scrollTop = sel.offsetTop - dietBox.clientHeight / 2
+    }
   }
 
   function renderLegend() {

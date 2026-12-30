@@ -70,6 +70,20 @@ export function breakdown(d: DishCounts | undefined, info: DietInfo | undefined)
   return { confirmed, canBeMade, likely, total: confirmed + canBeMade + (likely ?? 0) }
 }
 
+export interface DietRow {
+  info: DietInfo
+  /** Places with at least one dish for this diet (0 when none yet). */
+  places: number
+}
+
+/** Every diet on the list (active or proposed), most places covered first; diets with none yet come last, by name. */
+export function dietsByCoverage(stats: Stats, diets: DietInfo[]): DietRow[] {
+  return diets
+    .filter((d) => d.status === 'active' || d.status === 'proposed')
+    .map((info) => ({ info, places: stats.diets[info.id]?.places ?? 0 }))
+    .sort((a, b) => b.places - a.places || a.info.name.localeCompare(b.info.name))
+}
+
 /** Diets to offer in the filter: active ones with any dish, most dishes first. */
 export function dietChoices(stats: Stats, diets: DietInfo[]): DietInfo[] {
   return diets
